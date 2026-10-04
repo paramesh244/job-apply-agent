@@ -1,0 +1,265 @@
+// Mirrors backend/app/schemas. Regenerate full types later with `npm run gen:api`.
+
+export type ApplyMode = "auto" | "review" | "dry_run";
+export type WorkMode = "remote" | "hybrid" | "onsite";
+
+export interface User {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: "user" | "admin";
+  tos_ack_at: string | null;
+  monthly_llm_budget_usd: number;
+  created_at: string;
+}
+
+export interface Usage {
+  month_spend_usd: number;
+  monthly_budget_usd: number;
+  calls_this_month: number;
+}
+
+export interface Link {
+  label: string;
+  url: string;
+}
+export interface Bullet {
+  id?: string | null;
+  text: string;
+}
+export interface Experience {
+  id?: string | null;
+  company: string;
+  title: string;
+  location?: string | null;
+  start?: string | null;
+  end?: string | null;
+  current: boolean;
+  bullets: Bullet[];
+  skills: string[];
+}
+export interface Project {
+  id?: string | null;
+  name: string;
+  url?: string | null;
+  bullets: Bullet[];
+  skills: string[];
+}
+export interface Education {
+  id?: string | null;
+  institution: string;
+  degree?: string | null;
+  field?: string | null;
+  start?: string | null;
+  end?: string | null;
+  grade?: string | null;
+}
+export interface Certification {
+  id?: string | null;
+  name: string;
+  issuer?: string | null;
+  date?: string | null;
+}
+export interface Skill {
+  id?: string | null;
+  name: string;
+  category?: string | null;
+}
+export interface MasterProfileData {
+  contact: { name?: string | null; email?: string | null; phone?: string | null; location?: string | null; links: Link[] };
+  summary: string | null;
+  skills: Skill[];
+  experience: Experience[];
+  projects: Project[];
+  education: Education[];
+  certifications: Certification[];
+  total_years_experience: number | null;
+}
+export interface Profile {
+  id: string;
+  version: number;
+  source_filename: string | null;
+  created_at: string;
+  data: MasterProfileData;
+  /** Only on the upload response: how the file was read. */
+  read_with?: "ai" | "offline" | null;
+}
+export interface ProfileVersion {
+  id: string;
+  version: number;
+  source_filename: string | null;
+  is_current: boolean;
+  created_at: string;
+}
+
+export interface SearchProfileInput {
+  name: string;
+  is_active: boolean;
+  titles: string[];
+  keywords: string[];
+  must_have_skills: string[];
+  nice_skills: string[];
+  locations: string[];
+  work_modes: WorkMode[];
+  job_types: string[];
+  platforms: string[];
+  company_blacklist: string[];
+  company_whitelist: string[];
+  exp_min: number | null;
+  exp_max: number | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  currency: string;
+  max_post_age_hours: number;
+  max_applicants: number;
+  unknown_applicants_policy: "allow" | "deny";
+  score_threshold: number;
+  scoring_weights: Record<string, number>;
+  mode: ApplyMode;
+  naukri_swap_profile_resume: boolean;
+  confirm_auto?: boolean;
+}
+export interface SearchProfile extends SearchProfileInput {
+  id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type AnswerType = "text" | "number" | "boolean" | "choice" | "url";
+export interface AnswerInput {
+  key: string;
+  label: string;
+  question_patterns: string[];
+  answer: string;
+  answer_type: AnswerType;
+  is_sensitive: boolean;
+}
+export interface Answer extends AnswerInput {
+  id: string;
+  source: string;
+  updated_at: string;
+}
+export interface AnswerTemplate {
+  key: string;
+  label: string;
+  answer_type: AnswerType;
+  is_sensitive: boolean;
+  question_patterns: string[];
+}
+
+export interface EventItem {
+  id: number;
+  type: string;
+  level: string;
+  actor: "agent" | "user" | "system";
+  message: string;
+  data: Record<string, unknown>;
+  application_id: string | null;
+  created_at: string;
+}
+
+export type ConnectionStatus = "not_connected" | "connected" | "expired" | "needs_login";
+export interface PlatformItem {
+  id: string;
+  label: string;
+  domain: string;
+  status: ConnectionStatus;
+  captured_at: string | null;
+  last_verified_at: string | null;
+  /** The agent only searches and applies on platforms that are switched on. */
+  enabled: boolean;
+  max_hour: number;
+  max_day: number;
+  login_window_open: boolean;
+  /** The agent can search this platform (LinkedIn, Naukri, Indeed so far). */
+  searchable: boolean;
+}
+export interface PlatformsResponse {
+  login_window_available: boolean;
+  platforms: PlatformItem[];
+}
+
+/** A value for a common question read from the master profile; saved only when the user confirms. */
+export interface AnswerSuggestion {
+  key: string;
+  answer: string;
+  source: string;
+}
+
+export type AgentState = "running" | "paused" | "stopped";
+export interface AgentProblem {
+  key: string;
+  message: string;
+  href: string;
+}
+export interface Agent {
+  state: AgentState;
+  reason: string | null;
+  current_action: string | null;
+  updated_at: string | null;
+  worker_online: boolean;
+  in_run_window: boolean;
+  problems: AgentProblem[];
+  queue: Record<"queued" | "running" | "succeeded" | "failed" | "dead" | "cancelled", number>;
+  searching: string[];
+  last_search_at: string | null;
+  discover_every_min: number;
+  timezone: string;
+  window_start: string;
+  window_end: string;
+  window_days: number[];
+}
+export interface AgentSettings {
+  discover_every_min: number;
+  timezone: string;
+  window_start: string;
+  window_end: string;
+  window_days: number[];
+}
+
+export type JobStatus = "matched" | "skipped" | "filtered_out" | "discovered";
+export interface JobItem {
+  id: string;
+  status: JobStatus | string;
+  score: number | null;
+  title: string;
+  company: string;
+  location: string | null;
+  work_mode: string | null;
+  platform: string;
+  url: string;
+  posted_text: string | null;
+  age_hours: number | null;
+  applicants_text: string | null;
+  applicants_lower: number | null;
+  applicants_upper: number | null;
+  filter_reason: string | null;
+  search_profile: string | null;
+  found_at: string;
+}
+export interface JobsResponse {
+  items: JobItem[];
+  total: number;
+  counts: Partial<Record<JobStatus, number>>;
+}
+export interface ScorePart {
+  points: number;
+  max: number;
+  note: string;
+}
+export interface JobDetail extends JobItem {
+  description: string | null;
+  employment_type: string | null;
+  experience_min: number | null;
+  experience_max: number | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string | null;
+  score_breakdown: Record<string, ScorePart | Record<string, unknown>>;
+  explanation: string | null;
+  required_skills: string[];
+  nice_skills: string[];
+  your_skills: string[];
+  postings: { platform: string; url: string; apply_url: string | null; posted_text: string | null; applicants_text: string | null; applicants_checked_at: string | null }[];
+  timeline: EventItem[];
+}

@@ -1,0 +1,21 @@
+# Single origin for the dashboard and API, so auth cookies stay first-party (SameSite=Lax).
+# For a public VPS, replace ":80" with your domain (e.g. jobs.example.com) to get automatic HTTPS,
+# and set COOKIE_SECURE=true and PUBLIC_URL=https://jobs.example.com in .env.
+:80 {
+	encode gzip
+	@api path /api/*
+	handle @api {
+		reverse_proxy api:8000 {
+			# SSE: stream immediately
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+}

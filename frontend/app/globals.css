@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --paper: #f5f7fa;
+  --surface: #ffffff;
+  --ink: #18212c;
+  --muted: #5a6573;
+  --line: #dde2e9;
+  --navy: #1e4a86;
+  --navy-soft: #e8eef8;
+  /* Amber is reserved for things that need the user's action. */
+  --amber: #b86e00;
+  --amber-soft: #fdf3e2;
+  --ok: #2f7a4f;
+  --ok-soft: #e7f4ec;
+  --bad: #b3261e;
+  --bad-soft: #fbeceb;
+}
+
+@layer base {
+  html {
+    /* Tabular figures only where numbers line up (the `tabular-nums` class): in this font "tnum" also
+       widens commas and full stops, which reads as "Node . js". */
+    font-feature-settings: "ss01" 1;
+  }
+  body {
+    @apply bg-paper text-ink antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--navy);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

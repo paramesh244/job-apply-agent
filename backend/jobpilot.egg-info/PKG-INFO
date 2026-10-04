@@ -1,0 +1,32 @@
+Metadata-Version: 2.4
+Name: jobpilot
+Version: 0.1.0
+Summary: JobPilot - autonomous job search and application agent
+Requires-Python: >=3.11
+Requires-Dist: fastapi>=0.115
+Requires-Dist: uvicorn[standard]>=0.30
+Requires-Dist: sqlalchemy[asyncio]>=2.0.30
+Requires-Dist: asyncpg>=0.29
+Requires-Dist: alembic>=1.13
+Requires-Dist: pgvector>=0.3
+Requires-Dist: pydantic>=2.7
+Requires-Dist: pydantic-settings>=2.3
+Requires-Dist: email-validator>=2.1
+Requires-Dist: argon2-cffi>=23.1
+Requires-Dist: pyjwt>=2.8
+Requires-Dist: cryptography>=42
+Requires-Dist: python-multipart>=0.0.9
+Requires-Dist: anthropic>=0.60
+Requires-Dist: pypdf>=4.2
+Requires-Dist: python-docx>=1.1
+Requires-Dist: boto3>=1.34
+Requires-Dist: playwright>=1.45
+Requires-Dist: python-jobspy>=1.2
+Requires-Dist: beautifulsoup4>=4.12
+Provides-Extra: dev
+Requires-Dist: pytest>=8.2; extra == "dev"
+Requires-Dist: pytest-asyncio>=0.23; extra == "dev"
+Requires-Dist: httpx>=0.27; extra == "dev"
+Requires-Dist: ruff>=0.5; extra == "dev"
+Requires-Dist: mypy>=1.10; extra == "dev"
+Requires-Dist: pgserver>=0.1.4; extra == "dev"
