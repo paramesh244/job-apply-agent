@@ -95,6 +95,18 @@ async def app(migrated: str) -> AsyncIterator[object]:
     await broker.stop()
 
 
+@pytest.fixture(autouse=True)
+def _fake_pdf(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tailored resumes are printed by Chromium; tests use a stand-in PDF so they're fast and
+    don't need Chromium installed. tests/unit/test_resume_units.py prints a real one when it can."""
+    from app.services.resume import service
+
+    async def fake_pdf(html: str) -> bytes:
+        return b"%PDF-1.7 test " + html[:200].encode()
+
+    monkeypatch.setattr(service, "html_to_pdf", fake_pdf)
+
+
 @pytest.fixture
 def fake_llm(app: object):
     return app.state.fake_llm  # type: ignore[attr-defined]

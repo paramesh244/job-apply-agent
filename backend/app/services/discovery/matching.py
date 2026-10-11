@@ -105,15 +105,23 @@ def applicants_filter(r: ProfileRules, lower: int | None, upper: int | None, tex
     return None
 
 
-def must_have_filter(r: ProfileRules, jd: JDAnalysis, description: str | None) -> str | None:
-    if not r.must_have_skills or not description:
-        return None
+_SPELLINGS = {"restfull": "rest", "restful": "rest", "rest api": "rest", "rest apis": "rest", "apis": "api"}
+
+
+def must_haves_mentioned(r: ProfileRules, jd: JDAnalysis, description: str | None) -> list[str]:
+    """Which of the profile's must-have skills the job mentions (any spelling we know, or the words
+    themselves: "backend development" counts if those words appear)."""
+    if not description:
+        return []
     mentioned = set(jd.required) | set(jd.nice)
     text = description.lower()
-    missing = [s for s in r.must_have_skills if normalize_skill(s) not in mentioned and s.lower() not in text]
-    if missing:
-        return f"Doesn't mention your must-have skill{'s' if len(missing) > 1 else ''}: {', '.join(missing)}"
-    return None
+    hits = []
+    for skill in r.must_have_skills:
+        plain = " ".join(skill.lower().split())
+        canon = _SPELLINGS.get(plain, normalize_skill(skill))
+        if canon in mentioned or re.search(rf"(?<![\w]){re.escape(plain)}(?![\w])", text):
+            hits.append(skill)
+    return hits
 
 
 # ---------- score ----------
@@ -203,6 +211,7 @@ class ScoreInput:
     jd: JDAnalysis
     user_skills: set[str]  # normalized
     user_years: float | None
+    description: str | None = None
 
 
 def _weights(raw: dict[str, float]) -> dict[str, float]:
@@ -234,6 +243,15 @@ def score(r: ProfileRules, s: ScoreInput) -> tuple[int, dict[str, Any], str]:
         parts["skills"] = (value, note)
     else:
         parts["skills"] = (0.5, "No skills recognised in the description")
+
+    # Must-have skills: a job that asks for none of them scores low (it isn't filtered out).
+    if r.must_have_skills and s.description:
+        hits = must_haves_mentioned(r, s.jd, s.description)
+        value, note = parts["skills"]
+        if hits:
+            parts["skills"] = (value, f"{note}; mentions your must-haves {_list(hits)}")
+        else:
+            parts["skills"] = (value * 0.25, f"{note}; mentions none of your must-have skills")
 
     sim, closest = title_similarity(s.title, r.titles)
     parts["title"] = (

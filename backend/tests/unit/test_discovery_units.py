@@ -10,7 +10,7 @@ from app.services.discovery.matching import (
     ScoreInput,
     applicants_filter,
     cheap_filter,
-    must_have_filter,
+    must_haves_mentioned,
     score,
     title_similarity,
 )
@@ -75,7 +75,11 @@ def test_experience_and_dedupe_and_cities() -> None:
     ) == dedupe_key("ACME", "Backend Engineer", "Bengaluru")
     assert location_matches("Bengaluru, Hyderabad, Pune", ["Pune"])
     assert location_matches("Gurgaon, Haryana", ["Gurugram"])
+    assert location_matches("Bengaluru East, Karnataka, India", ["Bengaluru"])
+    assert location_matches("Greater Bengaluru Area", ["Bangalore"])
+    assert location_matches("Bangalore Urban, Karnataka", ["Bengaluru"])
     assert not location_matches("Mumbai", ["Pune"])
+    assert not location_matches("Pune", ["Pun"])  # whole words only
 
 
 def rules(**kw: object) -> ProfileRules:
@@ -124,10 +128,38 @@ def test_applicant_and_must_have_filters() -> None:
     assert applicants_filter(deny, None, None, None).startswith("Applicant count not shown")
     assert applicants_filter(deny, 0, 24, "Be among the first 25 applicants").startswith('Only "Be among')
 
-    r = rules(must_have_skills=["Python", "Kafka"])
+    r = rules(
+        must_have_skills=["Python", "Kafka", "postgres", "RESTfull", "backend development", "AI agents"]
+    )
+    jd = JDAnalysis(required=["python", "postgresql", "rest"])
+    text = "We use Python and PostgreSQL to build REST APIs. Strong backend development skills."
+    assert must_haves_mentioned(r, jd, text) == ["Python", "postgres", "RESTfull", "backend development"]
+    assert must_haves_mentioned(r, jd, None) == []  # no description: can't judge
+
+
+def test_must_haves_lower_the_score_instead_of_filtering() -> None:
+    base = dict(
+        title="Backend Engineer",
+        location="Bengaluru",
+        work_mode=None,
+        exp_min=None,
+        exp_max=None,
+        salary_min=None,
+        salary_max=None,
+        salary_currency=None,
+        user_skills={"python"},
+        user_years=3,
+    )
     jd = JDAnalysis(required=["python"])
-    assert must_have_filter(r, jd, "We use Python.") == "Doesn't mention your must-have skill: Kafka"
-    assert must_have_filter(r, jd, None) is None  # no description: can't judge
+    r = rules(must_have_skills=["Kafka", "Go"])
+    _, none_hit, _ = score(r, ScoreInput(**base, jd=jd, description="Python only."))
+    assert none_hit["skills"]["points"] == 10.0  # 40 * 0.25
+    assert none_hit["skills"]["note"].endswith("mentions none of your must-have skills")
+    _, some_hit, _ = score(r, ScoreInput(**base, jd=jd, description="Python and Kafka."))
+    assert (
+        some_hit["skills"]["points"] == 40.0
+        and "mentions your must-haves Kafka" in some_hit["skills"]["note"]
+    )
 
 
 def test_title_similarity() -> None:

@@ -16,7 +16,7 @@ original link and the exact resume that was sent.
 |---|---|---|
 | 1 | Foundations, auth, master profile, search profiles, answer bank, dashboard shell, audit log + live SSE | **Built** |
 | 2 | Discovery (Naukri, LinkedIn, Indeed), dedupe, 24h / applicant filters, task queue + worker, scoring | **Built** |
-| 3 | Tailored resumes with claim validation, PDF/DOCX, diffs | Planned |
+| 3 | Tailored resumes with claim validation, PDF/DOCX, diffs | **Built** |
 | 4 | Remote login viewer, Naukri apply flow, review queue, then LinkedIn / Indeed / external forms | Planned |
 | 5 | Engine control, schedules, limits, notifications, Gmail, analytics, extras | Planned |
 
@@ -101,7 +101,8 @@ All settings come from environment variables (see `backend/app/config.py` and `.
 | `LLM_PROVIDER` | `anthropic` | `fake` for offline use |
 | `LLM_MODEL_DEFAULT` | `claude-opus-5-5` | Model for every LLM task |
 | `LLM_MODELS` | `{}` | Per-task overrides, e.g. `{"jd_extract": "claude-haiku-4-5"}` |
-| `LLM_EFFORTS` | parse/extract `low` | Per-task effort level |
+| `LLM_EFFORTS` | parse/extract/judge `low` | Per-task effort level |
+| `RESUME_TAILOR` | `auto` | `ai` (Claude rewords, every claim is checked), `offline` (your bullets, reordered; free), or `auto` = AI when a key is set |
 | `LLM_REFUSAL_FALLBACK` | `true` | Server-side fallback when a model declines (Claude API only) |
 | `LLM_DEFAULT_MONTHLY_BUDGET_USD` | `25` | Per-user monthly cap; calls stop when reached |
 | `STORAGE_BACKEND` | `local` | `local` or `s3` (MinIO/S3/R2) |
@@ -140,5 +141,6 @@ YAML edit. Full guide: `docs/adding-a-connector.md` (Phase 2).
 | Login works but you are signed out on every request | Over plain HTTP, set `COOKIE_SECURE=false` |
 | Resume upload returns 402 | The monthly LLM budget is used up; raise it in the `users` table |
 | Resume upload returns 502 | Check `ANTHROPIC_API_KEY` and the API logs (secrets are redacted) |
+| Resume PDF download returns 503 | Chromium is missing: run `backend/.venv/bin/python -m playwright install chromium`. The DOCX still works |
 | Live log shows "Reconnecting" | The API must be reachable at `/api/events/stream`; behind another proxy, disable response buffering |
 | macOS: `pip`/`venv` hangs, or `dlopen ... library load mig callout failed` | macOS can't verify newly installed native libraries. Check Activity Monitor for `syspolicyd` at high CPU, restart it with `sudo killall syspolicyd`, or reboot. Allow Terminal access to Documents if prompted. |

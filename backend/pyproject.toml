@@ -20,8 +20,11 @@ dependencies = [
   "anthropic>=0.60",
   "pypdf>=4.2",
   "python-docx>=1.1",
+  # Tailored resume template (rendered to HTML, then printed to PDF by Chromium).
+  "jinja2>=3.1",
   "boto3>=1.34",
-  # Browser automation; also opens the platform sign-in window (`python -m playwright install chromium`).
+  # Browser automation: the platform sign-in window and printing tailored resumes to PDF
+  # (`python -m playwright install chromium`).
   "playwright>=1.45",
   # Job discovery: Naukri and Indeed through JobSpy; HTML parsing for LinkedIn's public pages.
   "python-jobspy>=1.2",
@@ -47,7 +50,7 @@ build-backend = "setuptools.build_meta"
 include = ["app*"]
 
 [tool.setuptools.package-data]
-"app" = ["llm/prompts/*.md"]
+"app" = ["llm/prompts/*.md", "services/resume/templates/*.j2"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

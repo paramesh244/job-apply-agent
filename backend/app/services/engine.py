@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import func, select
+from sqlalchemy import String, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
@@ -26,13 +26,16 @@ from app.models import (
     Task,
     WorkerHeartbeat,
 )
-from app.models.enums import Actor, ApplicationStatus, EngineRunState
+from app.models.enums import Actor, ApplicationStatus, EngineRunState, TaskStatus
 from app.services import queue
 from app.services.discovery.sources import DISCOVERY_PLATFORMS
 from app.services.events import emit_event
 from app.services.platforms import PLATFORMS, platform_settings
+from app.services.resume import enqueue_tailor
 
 WORKER_STALE = timedelta(minutes=2)
+# Older matches are past the freshness window that makes applying worthwhile.
+TAILOR_BACKFILL = timedelta(hours=48)
 
 
 @dataclass
@@ -184,8 +187,9 @@ async def enqueue_discovery(
 
 
 async def requeue_unchecked(session: AsyncSession, user_id: uuid.UUID, *, manual: bool = False) -> int:
-    """Queue a check for every job still waiting for one. Stop cancels queued checks, so without
-    this those jobs would stay in "Checking" forever. Already-queued checks are left alone."""
+    """Queue a check for every job still waiting for one, and tailoring for recent matches without
+    a resume. Stop cancels queued work, so without this those jobs would stay in "Checking" (or
+    without a resume) forever. Already-queued tasks are left alone."""
     ids = await session.scalars(
         select(Application.id).where(
             Application.user_id == user_id, Application.status == ApplicationStatus.discovered
@@ -203,6 +207,34 @@ async def requeue_unchecked(session: AsyncSession, user_id: uuid.UUID, *, manual
             manual=manual,
         )
         queued += task_id is not None
+    return queued + await requeue_untailored(session, user_id, manual=manual)
+
+
+async def requeue_untailored(session: AsyncSession, user_id: uuid.UUID, *, manual: bool = False) -> int:
+    """Queue tailoring for recent matches without a resume whose tailoring was cancelled (by Stop)
+    or never queued. Matches whose tailoring finished or gave up aren't retried here, so a failing
+    job can't cost an AI call every minute; the user can still regenerate it."""
+    settled = (
+        select(Task.id)
+        .where(
+            Task.kind == "tailor",
+            Task.dedupe_key == func.concat("tailor:", func.cast(Application.id, String)),
+            Task.status.in_([TaskStatus.succeeded, TaskStatus.dead]),
+        )
+        .exists()
+    )
+    ids = await session.scalars(
+        select(Application.id).where(
+            Application.user_id == user_id,
+            Application.status == ApplicationStatus.matched,
+            Application.resume_version_id.is_(None),
+            Application.created_at > datetime.now(UTC) - TAILOR_BACKFILL,
+            ~settled,
+        )
+    )
+    queued = 0
+    for app_id in ids:
+        queued += await enqueue_tailor(session, user_id, app_id, manual=manual) is not None
     return queued
 
 

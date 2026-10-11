@@ -2,16 +2,18 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Pencil, Upload } from "lucide-react";
+import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { ProfileEditor } from "@/components/profile-editor";
 import { isProfileEmpty, ProfileView } from "@/components/profile-view";
+import { countsLine, RESUME_STATUS, ResumeDownload } from "@/components/tailored-resume";
 import { Button } from "@/components/ui/button";
 import { ErrorText } from "@/components/ui/form";
 import { Badge, EmptyState, PageHeader, Section, Spinner } from "@/components/ui/misc";
 import { api, ApiError } from "@/lib/api";
-import type { Profile, ProfileVersion } from "@/lib/types";
-import { formatDateTime } from "@/lib/utils";
+import type { Profile, ProfileVersion, TailoredItem } from "@/lib/types";
+import { formatDateTime, timeAgo } from "@/lib/utils";
 
 function UploadButton({ label, onUploaded }: { label: string; onUploaded: (p: Profile) => void }) {
   const qc = useQueryClient();
@@ -136,6 +138,46 @@ function Versions() {
   );
 }
 
+function TailoredList() {
+  const list = useQuery({ queryKey: ["tailored"], queryFn: () => api<TailoredItem[]>("/resumes/tailored") });
+  if (list.isLoading) return <Spinner />;
+  if (list.error) return <ErrorText>{list.error.message}</ErrorText>;
+  if (!list.data?.length) {
+    return (
+      <EmptyState title="None yet">
+        A tailored resume is made for each matched job. It&apos;s checked claim by claim against this profile and
+        shown next to its changes before anything is sent.
+      </EmptyState>
+    );
+  }
+  return (
+    <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+      {list.data.map((r) => {
+        const status = RESUME_STATUS[r.validation_status];
+        return (
+          <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <Link href={`/jobs/${r.application_id}`} className="font-semibold hover:text-navy hover:underline">
+                {r.job_title}
+              </Link>
+              <span className="text-muted"> at {r.company}</span>
+              <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+                <Badge tone={status.tone}>{status.label}</Badge>
+                {r.method === "offline" ? "Your own wording, reordered." : countsLine(r.counts)}
+                <span>{timeAgo(r.created_at)}</span>
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <ResumeDownload id={r.id} format="pdf" />
+              <ResumeDownload id={r.id} format="docx" />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export default function ResumesPage() {
   const [justRead, setJustRead] = useState<Profile | null>(null);
   // null = not chosen yet: a blank profile opens in the editor, anything else in the read-only view.
@@ -213,11 +255,11 @@ export default function ResumesPage() {
           <Section title="Versions">
             <Versions />
           </Section>
-          <Section title="Tailored resumes">
-            <EmptyState title="None yet">
-              A tailored resume is made for each matched job. It&apos;s checked claim by claim against this profile and
-              shown next to its diff before anything is sent.
-            </EmptyState>
+          <Section
+            title="Tailored resumes"
+            description="The current version for each job. Open a job to see what changed and how each claim was checked."
+          >
+            <TailoredList />
           </Section>
         </div>
       )}

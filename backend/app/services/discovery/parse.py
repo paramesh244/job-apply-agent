@@ -172,11 +172,21 @@ def canonical_city(name: str) -> str:
     return _CITY_ALIASES.get(n, n)
 
 
+def _with_canonical_names(text: str) -> str:
+    """Lowercase, letters only, with every known old/alternate city name replaced by its canonical one."""
+    t = " ".join(re.sub(r"[^a-z ]+", " ", text.lower()).split())
+    for alias, canon in sorted(_CITY_ALIASES.items(), key=lambda kv: -len(kv[0])):
+        t = re.sub(rf"\b{re.escape(alias)}\b", canon, t)
+    return t
+
+
 def location_matches(job_location: str | None, wanted: list[str]) -> bool:
+    """True if any wanted city is named in the job's location, as a whole word: "Bengaluru East",
+    "Greater Bengaluru Area" and "Bangalore Urban" all match Bengaluru; "Navi Mumbai" matches Mumbai."""
     if not job_location:
         return False
-    places = {canonical_city(p) for p in re.split(r"[,/|;()]| - ", job_location) if p.strip()}
-    return any(canonical_city(w) in places for w in wanted)
+    places = _with_canonical_names(job_location)
+    return any((city := canonical_city(w)) and re.search(rf"\b{re.escape(city)}\b", places) for w in wanted)
 
 
 def detect_work_mode(*texts: str | None) -> WorkMode | None:

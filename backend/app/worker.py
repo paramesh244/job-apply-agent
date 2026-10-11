@@ -1,8 +1,9 @@
 """Background worker: `python -m app.worker`.
 
 One loop per process: every minute the scheduler queues due discovery runs; otherwise the worker
-takes one task at a time from the queue and runs it. Running one task at a time per process also
-keeps request rates to the job sites low. A heartbeat row tells the dashboard the worker is alive.
+takes one task at a time from the queue and runs it (search, check a job, tailor a resume). Running
+one task at a time per process also keeps request rates to the job sites low. A heartbeat row tells
+the dashboard the worker is alive.
 """
 
 from __future__ import annotations
@@ -29,11 +30,16 @@ from app.services import engine, queue
 from app.services.discovery import pipeline
 from app.services.discovery.types import SourceError
 from app.services.events import emit_event
+from app.services.resume.service import run_tailor
 
 log = logging.getLogger("jobpilot.worker")
 
 Handler = Callable[[Any, Task], Awaitable[dict[str, Any]]]
-HANDLERS: dict[str, Handler] = {"discover": pipeline.run_discover, "evaluate": pipeline.run_evaluate}
+HANDLERS: dict[str, Handler] = {
+    "discover": pipeline.run_discover,
+    "evaluate": pipeline.run_evaluate,
+    "tailor": run_tailor,
+}
 
 
 async def _heartbeat(worker_id: str, current: str | None = None) -> None:

@@ -5,7 +5,8 @@ postings (deduplicated across platforms), create one application per new job, ap
 filters, and queue an `evaluate` task for each job that's left.
 
 `evaluate` (one application): open the job page for the applicant count and full description,
-apply the remaining filters, read the job's skills offline and score it.
+apply the remaining filters, read the job's skills offline and score it. A match queues a `tailor`
+task for its resume (app.services.resume).
 """
 
 from __future__ import annotations
@@ -32,7 +33,6 @@ from app.services.discovery.matching import (
     ScoreInput,
     applicants_filter,
     cheap_filter,
-    must_have_filter,
     score,
 )
 from app.services.discovery.parse import dedupe_key, norm_company
@@ -44,6 +44,7 @@ from app.services.platforms import PLATFORMS
 from app.services.profile.schema import MasterProfileData
 from app.services.profile.skills import normalize_skills
 from app.services.profile.store import current_profile
+from app.services.resume import enqueue_tailor
 
 Sessions = async_sessionmaker[AsyncSession]
 
@@ -416,7 +417,6 @@ async def run_evaluate(sessions: Sessions, task: Task) -> dict[str, Any]:
         reason = reason or applicants_filter(
             rules, posting.applicants_lower, posting.applicants_upper, posting.applicants_text
         )
-        reason = reason or must_have_filter(rules, jd, job.description)
         if reason:
             app.status, app.filter_reason = ApplicationStatus.filtered_out, reason[:255]
             app.last_status_at = datetime.now(UTC)
@@ -438,6 +438,7 @@ async def run_evaluate(sessions: Sessions, task: Task) -> dict[str, Any]:
                 jd=jd,
                 user_skills=user_skills(master, sp),
                 user_years=master.total_years_experience if master else None,
+                description=job.description,
             ),
         )
         confirmed = posting.applicants_upper is not None and posting.applicants_upper <= rules.max_applicants
@@ -459,6 +460,8 @@ async def run_evaluate(sessions: Sessions, task: Task) -> dict[str, Any]:
                 message=f"Matched {total}/100: {job.title} at {job.company} ({_label(platform)})",
                 data={"score": total, "platform": platform},
             )
+            if master is not None:
+                await enqueue_tailor(s, user_id, app.id, manual=bool(task.payload.get("manual")))
         await set_action(s, user_id, None)
         await s.commit()
         return {"status": app.status.value, "score": total}

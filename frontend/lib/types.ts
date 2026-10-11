@@ -217,7 +217,7 @@ export interface AgentSettings {
   window_days: number[];
 }
 
-export type JobStatus = "matched" | "skipped" | "filtered_out" | "discovered";
+export type JobStatus = "matched" | "skipped" | "filtered_out" | "discovered" | "needs_attention";
 export interface JobItem {
   id: string;
   status: JobStatus | string;
@@ -236,6 +236,8 @@ export interface JobItem {
   filter_reason: string | null;
   search_profile: string | null;
   found_at: string;
+  /** The tailored resume's check result, once one has been made. */
+  resume_status: ValidationStatus | null;
 }
 export interface JobsResponse {
   items: JobItem[];
@@ -262,4 +264,100 @@ export interface JobDetail extends JobItem {
   your_skills: string[];
   postings: { platform: string; url: string; apply_url: string | null; posted_text: string | null; applicants_text: string | null; applicants_checked_at: string | null }[];
   timeline: EventItem[];
+}
+
+// ---------- tailored resumes ----------
+
+/** passed: every claim checked. fixed: some rewordings were put back or dropped. failed: needs you. */
+export type ValidationStatus = "passed" | "fixed" | "failed";
+/** original: your wording. rewritten: reworded and checked. reverted: a rewording failed, so yours is used. */
+export type BulletStatus = "original" | "rewritten" | "reverted";
+export interface TBullet {
+  text: string;
+  source_ids: string[];
+  status: BulletStatus;
+}
+export interface TailoredResumeContent {
+  contact: MasterProfileData["contact"];
+  summary: string | null;
+  summary_status: BulletStatus | null;
+  section_order: string[];
+  skills: { name: string; category: string | null }[];
+  experience: { id: string; company: string; title: string; location: string | null; start: string | null; end: string | null; current: boolean; bullets: TBullet[] }[];
+  projects: { id: string; name: string; url: string | null; bullets: TBullet[] }[];
+  education: Education[];
+  certifications: Certification[];
+}
+export type DiffOp = ["equal" | "delete" | "insert", string];
+export interface ResumeDiff {
+  sections: { master: string[]; tailored: string[] };
+  items: {
+    kind: "experience" | "projects";
+    id: string;
+    label: string;
+    change: "kept" | "moved" | "left_out";
+    bullets_left_out: string[];
+    reordered: boolean;
+  }[];
+  bullets: { item_id: string; label: string; status: BulletStatus; text: string; sources: string[]; ops: DiffOp[] }[];
+  skills: { kept: string[]; added_from_bullets: string[]; left_out: string[] };
+  summary: { status: string; ops: DiffOp[] } | null;
+}
+export interface ValidationIssue {
+  item_id: string;
+  where: string;
+  proposed: string;
+  problems: string[];
+  action: "reverted" | "dropped" | "removed";
+  replacement: string[];
+}
+export interface ValidationCounts {
+  bullets: number;
+  rewritten: number;
+  original: number;
+  reverted: number;
+  dropped: number;
+  skills_removed: number;
+}
+export interface ValidationReport {
+  status: ValidationStatus;
+  method: "ai" | "offline";
+  judge: "ran" | "unavailable" | "not_needed";
+  counts: ValidationCounts;
+  issues: ValidationIssue[];
+  notes: string[];
+  final_check: string[];
+}
+export interface ResumeVersion {
+  id: string;
+  application_id: string | null;
+  parent_id: string | null;
+  kind: string;
+  created_at: string;
+  master_version: number | null;
+  validation_status: ValidationStatus;
+  content: TailoredResumeContent;
+  plan: { method: "ai" | "offline"; model: string | null; focus: string | null };
+  diff: ResumeDiff;
+  validation_report: ValidationReport;
+}
+export interface JobResume {
+  resume: ResumeVersion | null;
+  /** Tailoring is queued or running. */
+  pending: boolean;
+  /** Why the last attempt gave up. */
+  error: string | null;
+  can_generate: boolean;
+  reason: string | null;
+  worker_online: boolean;
+}
+export interface TailoredItem {
+  id: string;
+  application_id: string;
+  job_title: string;
+  company: string;
+  validation_status: ValidationStatus;
+  method: "ai" | "offline";
+  counts: Partial<ValidationCounts>;
+  created_at: string;
 }

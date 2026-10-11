@@ -199,7 +199,9 @@ async def test_discovery_end_to_end(user_client: httpx.AsyncClient) -> None:
     assert set(detail["your_skills"]) == {"python", "fastapi", "postgresql", "docker"}
     assert detail["score_breakdown"]["experience"]["note"] == "Needs 2-5 years; you have 3"
     assert detail["applicants_text"] == "5 applicants"
-    assert [e["type"] for e in detail["timeline"]] == ["job.matched"]
+    # A match is tailored right away (offline here: no AI key in tests).
+    assert [e["type"] for e in detail["timeline"]] == ["job.matched", "resume.tailored"]
+    assert detail["resume_status"] == "passed"
 
     events = (await user_client.get("/api/events", params={"type_prefix": "discovery."})).json()
     messages = sorted(e["message"] for e in events)

@@ -92,6 +92,7 @@ class JobItem(BaseModel):
     filter_reason: str | None
     search_profile: str | None
     found_at: datetime
+    resume_status: str | None = None  # the tailored resume's check result: passed | fixed | failed
 
 
 class JobsOut(BaseModel):

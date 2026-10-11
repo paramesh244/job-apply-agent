@@ -116,6 +116,34 @@ Both are per search profile: `max_post_age_hours` (default **24**) and `max_appl
 - **The scheduler is a once-a-minute loop inside the worker**, not APScheduler. Workers write a heartbeat row (`worker_heartbeats`) so the dashboard can say when none is running.
 - Foundit, Instahyre and Wellfound can be connected and switched on, but the agent can't search them yet.
 
+**Phase 3 as built (tailored resumes):**
+- **Code lives in `app/services/resume/`.** `tailor.py` runs the steps; `claims.py` holds the deterministic checks; `assemble.py` maps a plan onto the master profile and reverts what fails; `diff.py`, `render.py` and `service.py` (the `tailor` task) do the rest.
+- **When it runs.** A job that becomes `matched` queues a `tailor` task. "Make again" on the job page queues one as a manual task, which runs even while the agent is stopped. Each run adds a `resume_versions` row whose parent is the previous version, and `applications.resume_version_id` points at the newest. The scheduler re-queues tailoring that Stop cancelled, but only for matches from the last 48 hours, and never for one that already finished or gave up. That way a failing job can't cost an AI call every minute.
+- **Status doesn't change yet.** The application stays `matched` while tailoring and after it. Moving to `pending_review` / `approved` comes with the review queue in Phase 4. The one exception: a resume that fails the final check sets `needs_attention`.
+- **Plan schema.** The plan has `focus`, `section_order`, `summary` + `summary_source_ids`, `skills` (names), and `experience` / `projects` entries with bullets that cite `source_ids`. Every role is kept in master order. A role the model leaves out falls back to its own bullets. Contact details are never sent to the model. The master profile goes in the cached `context` block.
+- **Deterministic checks** (per bullet, against the bullets it cites from the same role or project):
+  - Numbers are compared by value ("1,200" = "1200").
+  - Currencies are compared by currency.
+  - Skills are found with the discovery vocabulary, alias-aware.
+  - Capitalised or tech-looking names (Google, EC2, Node.js) must appear in the sources, or in the role's own company and title.
+  - Citing another role's bullet fails.
+  - A bullet identical to a master bullet is accepted without checks.
+- **Judge.** One batched call (purpose `judge`, effort `low`) covers every rewording that passed the rules. A missing verdict counts as unsupported. If the judge can't run, every rewording is reverted, so an unchecked rewording is never used.
+- **Reverts.** A failed bullet is replaced by the master bullets it cited, unless another kept bullet already covers them. If no master bullets are left to show, it's dropped. Skills that aren't backed are removed. The finished resume is re-checked (`verify`), which should be impossible to fail. Validation status is `passed` (nothing changed by checks), `fixed` (something was reverted, dropped or removed) or `failed` (the final check failed).
+- **Offline tailoring** (`RESUME_TAILOR=offline`, or `auto` without an API key) picks and orders the user's own bullets, projects and skills by how much of the job they cover, with no rewording. It's also the fallback when the monthly budget is used up, when the model declines, and on the task's last attempt after AI errors.
+- **Files.**
+  - The DOCX and PDF are rendered when the version is made and stored under `users/<id>/resumes/tailored/<version>.{pdf,docx}`.
+  - If Chromium is missing, the version is still saved, and the PDF is made on first download.
+  - The dashboard previews the same HTML in a sandboxed iframe.
+  - Templates are Jinja2 files in `app/services/resume/templates/`. `resume_templates.template_path` names one; an unknown name falls back to `ats_classic.html.j2`.
+- **API.**
+  - `GET/POST /api/jobs/{id}/resume`: state, and make (again).
+  - `GET /api/resumes/tailored`
+  - `GET /api/resumes/{id}`
+  - `GET /api/resumes/{id}/html`
+  - `GET /api/resumes/{id}/download?format=pdf|docx`: a signed link, served as an attachment.
+- **Not yet:** editing a tailored resume (`kind=edited`) and A/B variants. Both come with the review queue.
+
 **Naukri-specific finding:** Naukri's "Apply" button submits the resume **attached to your profile**, not one uploaded per application. To use a tailored resume, the Naukri flow will (1) upload the tailored PDF as the profile resume, (2) apply, and (3) record which resume version was active at submit time. Applies run one at a time per user, under a lock. An optional setting restores the master resume afterwards. This is visible to recruiters who browse your profile, so it can be turned off per search profile (then it applies with whatever profile resume is current). LinkedIn and Indeed accept a resume upload per application.
 
 **Tailored resume generation and validation (no fabrication):**

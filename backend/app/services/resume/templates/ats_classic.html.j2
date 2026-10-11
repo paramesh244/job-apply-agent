@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ name }}</title>
+<style>
+  @page { size: A4; margin: 14mm 15mm; }
+  * { box-sizing: border-box; }
+  html { background: #fff; }
+  body {
+    margin: 0;
+    color: #141414;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 10pt;
+    line-height: 1.38;
+  }
+  @media screen { body { padding: 14mm 15mm; max-width: 210mm; margin: 0 auto; } }
+  a { color: inherit; text-decoration: none; }
+  h1 { font-size: 19pt; line-height: 1.15; margin: 0 0 3pt; letter-spacing: 0.2pt; }
+  .contact { margin: 0; font-size: 9.5pt; color: #3a3a3a; }
+  h2 {
+    margin: 13pt 0 5pt;
+    padding-bottom: 2pt;
+    border-bottom: 0.8pt solid #8a8a8a;
+    font-size: 10.5pt;
+    letter-spacing: 0.9pt;
+    text-transform: uppercase;
+    break-after: avoid;
+  }
+  p { margin: 0; }
+  .entry { margin-bottom: 7pt; }
+  .head { display: flex; justify-content: space-between; gap: 12pt; break-after: avoid; }
+  .head strong { font-weight: 700; }
+  .when { white-space: nowrap; color: #3a3a3a; }
+  .sub { color: #3a3a3a; }
+  ul { margin: 2pt 0 0; padding-left: 13pt; }
+  li { margin: 1.5pt 0; padding-left: 1pt; }
+  .skills p + p { margin-top: 2pt; }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{ name }}</h1>
+  {% if contact %}
+  <p class="contact">
+    {%- for c in contact -%}
+      {%- if not loop.first %} | {% endif -%}
+      {%- if c.href %}<a href="{{ c.href }}">{{ c.text }}</a>{% else %}{{ c.text }}{% endif -%}
+    {%- endfor -%}
+  </p>
+  {% endif %}
+</header>
+
+{% for section in r.section_order %}
+{% if section == "summary" and r.summary %}
+<section>
+  <h2>Summary</h2>
+  <p>{{ r.summary }}</p>
+</section>
+{% elif section == "skills" and skill_groups %}
+<section class="skills">
+  <h2>Skills</h2>
+  {% for group, names in skill_groups %}
+  <p>{% if group %}<strong>{{ group }}:</strong> {% endif %}{{ names | join(", ") }}</p>
+  {% endfor %}
+</section>
+{% elif section == "experience" and r.experience %}
+<section>
+  <h2>Experience</h2>
+  {% for e in r.experience %}
+  <div class="entry">
+    <div class="head">
+      <span><strong>{{ e.title }}</strong>, {{ e.company }}{% if e.location %}<span class="sub">, {{ e.location }}</span>{% endif %}</span>
+      <span class="when">{{ dates(e.start, e.end, e.current) }}</span>
+    </div>
+    {% if e.bullets %}
+    <ul>{% for b in e.bullets %}<li>{{ b.text }}</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% elif section == "projects" and r.projects %}
+<section>
+  <h2>Projects</h2>
+  {% for p in r.projects %}
+  <div class="entry">
+    <div class="head">
+      <span><strong>{{ p.name }}</strong>{% if p.url %}<span class="sub"> | {{ link_text(p.url) }}</span>{% endif %}</span>
+    </div>
+    {% if p.bullets %}
+    <ul>{% for b in p.bullets %}<li>{{ b.text }}</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% elif section == "education" and r.education %}
+<section>
+  <h2>Education</h2>
+  {% for d in r.education %}
+  <div class="entry">
+    <div class="head">
+      <span>
+        <strong>{{ [d.degree, d.field] | select | join(", ") or d.institution }}</strong>
+        {%- if d.degree or d.field %}, {{ d.institution }}{% endif %}
+        {%- if d.grade %}<span class="sub"> | {{ d.grade }}</span>{% endif %}
+      </span>
+      <span class="when">{{ dates(d.start, d.end, False) }}</span>
+    </div>
+  </div>
+  {% endfor %}
+</section>
+{% elif section == "certifications" and r.certifications %}
+<section>
+  <h2>Certifications</h2>
+  {% for c in r.certifications %}
+  <div class="head">
+    <span><strong>{{ c.name }}</strong>{% if c.issuer %}, {{ c.issuer }}{% endif %}</span>
+    <span class="when">{{ dates(None, c.date, False) }}</span>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+{% endfor %}
+</body>
+</html>

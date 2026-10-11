@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorText, Input } from "@/components/ui/form";
 import { ageLabel, applicantsLabel, PLATFORM_LABEL, ScorePill } from "@/components/job-bits";
+import { RESUME_STATUS } from "@/components/tailored-resume";
 import { Badge, EmptyState, PageHeader, Spinner } from "@/components/ui/misc";
 import { api } from "@/lib/api";
 import { useAgent, useAgentAction } from "@/lib/hooks";
@@ -19,6 +20,7 @@ const TABS: { id: JobStatus | "all"; label: string; empty: string }[] = [
   { id: "discovered", label: "Checking", empty: "Nothing waiting. New jobs sit here briefly while the agent opens their page." },
   { id: "skipped", label: "Below threshold", empty: "No jobs scored below your threshold." },
   { id: "filtered_out", label: "Filtered out", empty: "Nothing filtered out yet." },
+  { id: "needs_attention", label: "Needs attention", empty: "Nothing needs your attention." },
   { id: "all", label: "All", empty: "No jobs yet." },
 ];
 const PAGE = 50;
@@ -35,6 +37,11 @@ function Row({ j }: { j: JobItem }) {
           {[j.company, j.location, j.work_mode && j.work_mode[0]!.toUpperCase() + j.work_mode.slice(1)].filter(Boolean).join(" · ")}
         </p>
         {j.filter_reason && <p className="mt-1 text-sm text-ink">{j.filter_reason}</p>}
+        {j.resume_status && (
+          <p className="mt-1 text-xs text-muted">
+            Tailored resume: <Badge tone={RESUME_STATUS[j.resume_status].tone}>{RESUME_STATUS[j.resume_status].label}</Badge>
+          </p>
+        )}
       </div>
       <div className="hidden shrink-0 flex-col items-end gap-1 text-right text-sm text-muted sm:flex">
         <span className="flex items-center gap-2">
@@ -214,6 +221,7 @@ export default function JobsPage() {
       <div role="tablist" aria-label="Job status" className="mb-4 flex flex-wrap gap-1.5">
         {TABS.map((t) => {
           const n = t.id === "all" ? total : (counts[t.id] ?? 0);
+          if (t.id === "needs_attention" && !n && tab !== t.id) return null;
           return (
             <button
               key={t.id}

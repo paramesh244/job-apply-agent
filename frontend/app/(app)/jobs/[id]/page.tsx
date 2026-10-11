@@ -7,6 +7,7 @@ import { use, useState, type ReactNode } from "react";
 
 import { ActivityFeed } from "@/components/activity-feed";
 import { ageLabel, applicantsLabel, PLATFORM_LABEL, ScorePill } from "@/components/job-bits";
+import { TailoredResume } from "@/components/tailored-resume";
 import { ErrorText } from "@/components/ui/form";
 import { Badge, EmptyState, Spinner } from "@/components/ui/misc";
 import { api, ApiError } from "@/lib/api";
@@ -18,6 +19,7 @@ const STATUS: Record<string, { label: string; tone: "ok" | "neutral" | "amber" |
   skipped: { label: "Below threshold", tone: "neutral" },
   filtered_out: { label: "Filtered out", tone: "amber" },
   discovered: { label: "Checking", tone: "navy" },
+  needs_attention: { label: "Needs attention", tone: "amber" },
 };
 const PARTS = [
   ["skills", "Skills"],
@@ -169,6 +171,8 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
               </ul>
             </section>
           )}
+
+          {j.status !== "filtered_out" && j.status !== "discovered" && <TailoredResume jobId={j.id} />}
 
           {(j.required_skills.length > 0 || j.nice_skills.length > 0) && (
             <section className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-5">

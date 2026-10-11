@@ -9,7 +9,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.api.routers import agent, answers, auth, events, files, jobs, me, platforms, profile, search_profiles
+from app.api.routers import (
+    agent,
+    answers,
+    auth,
+    events,
+    files,
+    jobs,
+    me,
+    platforms,
+    profile,
+    resumes,
+    search_profiles,
+)
 from app.config import get_settings
 from app.db import asyncpg_dsn, dispose_engine, get_engine, init_engine
 from app.logging import configure_logging
@@ -93,7 +105,7 @@ def create_app(*, use_lifespan: bool = True) -> FastAPI:
             await conn.execute(text("SELECT 1"))
         return {"status": "ok"}
 
-    for r in (auth, me, profile, search_profiles, answers, platforms, agent, jobs, events, files):
+    for r in (auth, me, profile, resumes, search_profiles, answers, platforms, agent, jobs, events, files):
         app.include_router(r.router, prefix="/api")
     return app
 

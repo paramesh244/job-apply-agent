@@ -60,7 +60,7 @@ class Settings(BaseSettings):
     llm_models: dict[str, str] = Field(default_factory=dict)
     # Per-purpose effort overrides (Opus 5.5 defaults to "medium"; thinking is always on).
     llm_efforts: dict[str, str] = Field(
-        default_factory=lambda: {"parse_resume": "low", "jd_extract": "low"}
+        default_factory=lambda: {"parse_resume": "low", "jd_extract": "low", "judge": "low"}
     )
     # Server-side refusal fallback ("fallbacks": "default"). Claude API only; disable for Bedrock/Vertex.
     llm_refusal_fallback: bool = True
@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     # How uploaded resumes are read: "ai" (Claude), "offline" (rule-based, free, no network), or
     # "auto" = AI when an Anthropic key is configured, otherwise offline.
     resume_reader: Literal["auto", "ai", "offline"] = "auto"
+    # How tailored resumes are made: "ai" (Claude rewords and reorders, then every claim is checked),
+    # "offline" (your own bullets, reordered for the job; free), or "auto" as above.
+    resume_tailor: Literal["auto", "ai", "offline"] = "auto"
     llm_prices: dict[str, dict[str, float]] = Field(default_factory=dict)
 
     # --- Logging ---
@@ -80,11 +83,19 @@ class Settings(BaseSettings):
     def effort_for(self, purpose: str) -> str | None:
         return self.llm_efforts.get(purpose)
 
+    def _ai_available(self) -> bool:
+        has_key = self.anthropic_api_key is not None and bool(self.anthropic_api_key.get_secret_value())
+        return self.llm_provider == "anthropic" and has_key
+
     def effective_resume_reader(self) -> Literal["ai", "offline"]:
         if self.resume_reader != "auto":
             return self.resume_reader
-        has_key = self.anthropic_api_key is not None and bool(self.anthropic_api_key.get_secret_value())
-        return "ai" if self.llm_provider == "anthropic" and has_key else "offline"
+        return "ai" if self._ai_available() else "offline"
+
+    def effective_resume_tailor(self) -> Literal["ai", "offline"]:
+        if self.resume_tailor != "auto":
+            return self.resume_tailor
+        return "ai" if self._ai_available() else "offline"
 
 
 @lru_cache
