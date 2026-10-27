@@ -51,7 +51,7 @@ open http://localhost:8080
 ```
 
 `make up` starts Postgres (with pgvector), MinIO, a one-shot `migrate` job (Alembic + seed data), the
-FastAPI API, the background worker, the Next.js dashboard, and Caddy as the single entry point on port 8080.
+FastAPI API, the background worker, the React dashboard (static build), and Caddy as the single entry point on port 8080.
 
 ### Deploying to a VPS
 
@@ -71,7 +71,7 @@ make dev-setup       # backend/.venv + npm install
 cp .env.example backend/.env   # then set DATABASE_URL=postgresql+asyncpg://jobpilot:jobpilot@localhost:5432/jobpilot
 make dev-api         # migrates, then runs uvicorn on :8000
 make dev-worker      # the agent: scheduled searches, job checks and scoring
-make dev-web         # Next.js on :3000, proxying /api to :8000
+make dev-web         # Vite dev server on :3000, proxying /api to :8000
 ```
 
 API docs: http://localhost:8000/api/docs
@@ -117,7 +117,7 @@ the month's spend in the top strip.
 
 ```
 backend/   FastAPI app, SQLAlchemy models, Alembic migrations, services, tests
-frontend/  Next.js dashboard (App Router, TypeScript, Tailwind)
+frontend/  React dashboard (Vite, React Router, TypeScript, Tailwind)
 deploy/    Caddy reverse-proxy config
 docs/      Architecture, schema, compliance
 ```

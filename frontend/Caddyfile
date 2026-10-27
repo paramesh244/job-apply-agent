@@ -1,0 +1,18 @@
+# Serves the static build. The edge Caddy (deploy/Caddyfile) routes /api to FastAPI before it gets here.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:3000 {
+	root * /srv
+	encode gzip
+	# Client-side routes (/jobs/123, /preferences#automation) all load index.html.
+	try_files {path} /index.html
+	file_server
+	@hashed path /assets/*
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	@shell not path /assets/*
+	header @shell Cache-Control "no-cache"
+}

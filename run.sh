@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run JobPilot locally with one command: Postgres, the FastAPI backend, the background worker and the
-# Next.js dashboard.
+# React dashboard.
 #
 #   ./run.sh                    first run sets everything up, later runs just start
 #   ./run.sh --skip-install     don't check Python/npm dependencies
@@ -196,7 +196,7 @@ PIDS+=("$API_PID")
   > >(prefix "${YEL}[worker] ${RST}") 2>&1 &
 PIDS+=("$!")
 
-(cd "$FRONTEND" && API_INTERNAL_URL="http://localhost:$API_PORT" NEXT_TELEMETRY_DISABLED=1 \
+(cd "$FRONTEND" && API_INTERNAL_URL="http://localhost:$API_PORT" \
   exec npm run dev -- --port "$WEB_PORT") > >(prefix "${GRN}[web] ${RST}") 2>&1 &
 WEB_PID=$!
 PIDS+=("$WEB_PID")

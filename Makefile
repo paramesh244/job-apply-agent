@@ -39,7 +39,7 @@ dev-api: ## Run the API with reload (needs Postgres; DATABASE_URL in backend/.en
 dev-worker: ## Run the background worker (the agent's searches and scoring), restarting on code changes
 	cd backend && "../$(BIN)/watchfiles" --filter python "../$(BIN)/python -m app.worker" app
 
-dev-web: ## Run the Next.js dev server (proxies /api to :8000)
+dev-web: ## Run the Vite dev server (proxies /api to :8000)
 	cd frontend && npm run dev
 
 test: ## Backend tests (embedded Postgres, or TEST_DATABASE_URL)

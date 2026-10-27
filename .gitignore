@@ -7,7 +7,6 @@ __pycache__/
 .mypy_cache/
 data/
 node_modules/
-.next/
+dist/
 *.tsbuildinfo
-frontend/next-env.d.ts
 .DS_Store

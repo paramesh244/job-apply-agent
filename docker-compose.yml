@@ -75,8 +75,6 @@ services:
   web:
     build:
       context: ./frontend
-    environment:
-      API_INTERNAL_URL: http://api:8000
     depends_on: [api]
 
   caddy:

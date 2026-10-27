@@ -37,7 +37,7 @@ This is the approved design. Sections marked with a phase are implemented in tha
 ```mermaid
 flowchart LR
   subgraph Browser
-    UI[Next.js dashboard]
+    UI[React dashboard]
   end
   UI -- REST/JSON + JWT cookie --> API[FastAPI API]
   UI -- SSE logs/status --> API
