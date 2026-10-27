@@ -83,7 +83,14 @@ async def active_profiles(session: AsyncSession, user_id: uuid.UUID) -> list[Sea
 
 
 def pairs(profiles: list[SearchProfile], platforms: list[str]) -> list[tuple[SearchProfile, str]]:
-    return [(sp, p) for sp in profiles for p in platforms if p in (sp.platforms or [])]
+    """(profile, platform) searches to run: the platforms each profile ticks, plus the ones every
+    profile uses (career sites)."""
+    return [
+        (sp, p)
+        for sp in profiles
+        for p in platforms
+        if p in (sp.platforms or []) or PLATFORMS[p].every_profile
+    ]
 
 
 async def readiness(session: AsyncSession, user_id: uuid.UUID) -> list[Problem]:
@@ -105,7 +112,7 @@ async def readiness(session: AsyncSession, user_id: uuid.UUID) -> list[Problem]:
         problems.append(
             Problem(
                 "platform",
-                "Switch on LinkedIn, Naukri or Indeed (the platforms the agent can search so far)",
+                "Switch on LinkedIn, Naukri, Indeed or Career sites (the ones the agent can search so far)",
                 "/overview",
             )
         )

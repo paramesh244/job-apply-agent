@@ -8,12 +8,24 @@ from app.models.enums import WorkMode
 
 
 @dataclass(frozen=True)
+class Board:
+    """One company's job board on a hiring system, e.g. ("lever", "razorpay")."""
+
+    ats: str  # greenhouse | lever | ashby | workable | smartrecruiters | workday
+    board: str  # the company's id on it; Workday: "<tenant>.wd<N>/<site>"
+    company: str = ""
+
+
+@dataclass(frozen=True)
 class SearchQuery:
     keywords: str
     location: str | None
     max_age_hours: int
     limit: int = 25
     remote_only: bool = False
+    # Career sites only: boards found on earlier runs to check again, and companies to skip.
+    boards: tuple[Board, ...] = ()
+    exclude_companies: tuple[str, ...] = ()
 
 
 @dataclass

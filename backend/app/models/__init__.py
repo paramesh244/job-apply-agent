@@ -9,7 +9,7 @@ from app.models.application import (
     ResumeVersion,
 )
 from app.models.base import Base
-from app.models.job import JDExtraction, Job, JobPosting, PostingSnapshot
+from app.models.job import CareerBoard, CareerProbe, JDExtraction, Job, JobPosting, PostingSnapshot
 from app.models.notify import EmailMessage, NotificationChannel, OAuthToken
 from app.models.ops import EngineSettings, EngineState, Event, LLMCall, PlatformSession, Task, WorkerHeartbeat
 from app.models.profile import (
@@ -28,6 +28,8 @@ __all__ = [
     "ApplicationAnswer",
     "Artifact",
     "Base",
+    "CareerBoard",
+    "CareerProbe",
     "EmailMessage",
     "EngineSettings",
     "EngineState",

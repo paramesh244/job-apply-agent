@@ -64,7 +64,9 @@ async def test_lists_all_platforms_off(user_client: httpx.AsyncClient, login_bro
     r = await user_client.get("/api/platforms")
     assert r.status_code == 200
     platforms = by_id(r.json())
-    assert list(platforms) == ["linkedin", "naukri", "indeed", "foundit", "instahyre", "wellfound"]
+    assert list(platforms) == [
+        "linkedin", "naukri", "indeed", "foundit", "instahyre", "wellfound", "career_sites",
+    ]  # fmt: skip
     assert all(p["status"] == "not_connected" and not p["enabled"] for p in platforms.values())
     assert platforms["naukri"]["max_day"] == 15
 

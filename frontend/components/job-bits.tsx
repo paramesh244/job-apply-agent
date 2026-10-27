@@ -8,6 +8,7 @@ export const PLATFORM_LABEL: Record<string, string> = {
   foundit: "Foundit",
   instahyre: "Instahyre",
   wellfound: "Wellfound",
+  career_sites: "Career site",
 };
 
 export function ageLabel(h: number | null) {

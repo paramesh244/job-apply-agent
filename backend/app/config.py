@@ -52,6 +52,11 @@ class Settings(BaseSettings):
     # a session file instead.
     login_window_enabled: bool = True
 
+    # --- Career sites ---
+    # Companies' job boards are found by a web search. Without a key it's DuckDuckGo's HTML page,
+    # which limits automated searches; a Brave Search API key (free tier) makes it reliable.
+    brave_search_api_key: SecretStr | None = None
+
     # --- LLM ---
     llm_provider: Literal["anthropic", "fake"] = "anthropic"
     anthropic_api_key: SecretStr | None = None

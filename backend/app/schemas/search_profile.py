@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from app.models.enums import ApplyMode, UnknownApplicantsPolicy, WorkMode
 from app.schemas.common import ORMModel, clean_str_list
 
-SEARCH_PLATFORMS = {"naukri", "linkedin", "indeed", "foundit", "instahyre", "wellfound"}
+SEARCH_PLATFORMS = {"naukri", "linkedin", "indeed", "foundit", "instahyre", "wellfound", "career_sites"}
 WEIGHT_KEYS = {"skills", "title", "experience", "location", "salary"}
 
 

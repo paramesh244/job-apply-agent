@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import { ErrorText, Textarea } from "@/components/ui/form";
+import { ErrorText, Switch, Textarea } from "@/components/ui/form";
 import { Badge, PageHeader, Spinner } from "@/components/ui/misc";
 import { api, json } from "@/lib/api";
-import { usePlatforms, useSetPlatform } from "@/lib/hooks";
+import { usePlatforms, useSetPlatform, useTogglePlatform } from "@/lib/hooks";
 import type { PlatformItem } from "@/lib/types";
 import { timeAgo } from "@/lib/utils";
 
@@ -182,6 +182,48 @@ function PlatformRow({ p, loginWindow }: { p: PlatformItem; loginWindow: boolean
   );
 }
 
+/** Career sites: public job boards, so there's nothing to connect, only a switch. */
+function PublicPlatformRow({ p }: { p: PlatformItem }) {
+  const toggle = useTogglePlatform();
+  return (
+    <li className="px-4 py-4">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h2 className="font-semibold">{p.label}</h2>
+            <Badge tone="navy">No sign-in needed</Badge>
+          </div>
+          <p className="mt-0.5 max-w-2xl text-sm text-muted">
+            Companies&apos; own job pages. The agent searches the web for your search profiles&apos; titles and locations
+            on the hiring systems most career sites use (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday),
+            reads each company&apos;s board and keeps the jobs that fit. Companies on a profile&apos;s never-apply list are
+            skipped. Boards that had fitting jobs are checked again on later runs.
+          </p>
+          <p className="mt-1.5 max-w-2xl text-xs text-muted">
+            When it&apos;s on, every active search profile uses it. Career sites don&apos;t show applicant counts, so
+            each profile&apos;s &ldquo;When the applicant count isn&apos;t shown&rdquo; setting decides.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 pt-0.5">
+          {toggle.isPending && <Spinner />}
+          <span className="text-sm text-muted">{p.enabled ? "On" : "Off"}</span>
+          <Switch
+            label={`Let the agent search ${p.label}`}
+            checked={p.enabled}
+            disabled={toggle.isPending}
+            onChange={(enabled) => toggle.mutate({ id: p.id, enabled })}
+          />
+        </div>
+      </div>
+      {toggle.error && (
+        <div className="mt-3">
+          <ErrorText>{toggle.error.message}</ErrorText>
+        </div>
+      )}
+    </li>
+  );
+}
+
 export default function PlatformsPage() {
   const { data, error } = usePlatforms();
   return (
@@ -204,9 +246,13 @@ export default function PlatformsPage() {
         !error && <Spinner />
       ) : (
         <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
-          {data.platforms.map((p) => (
-            <PlatformRow key={p.id} p={p} loginWindow={data.login_window_available} />
-          ))}
+          {data.platforms.map((p) =>
+            p.needs_session ? (
+              <PlatformRow key={p.id} p={p} loginWindow={data.login_window_available} />
+            ) : (
+              <PublicPlatformRow key={p.id} p={p} />
+            ),
+          )}
         </ul>
       )}
     </>

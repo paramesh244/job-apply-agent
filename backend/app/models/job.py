@@ -84,3 +84,30 @@ class JDExtraction(CreatedAt, Base):
     seniority: Mapped[str | None] = mapped_column(String(50))
     data: Mapped[dict[str, Any]] = mapped_column(default=dict)
     model: Mapped[str] = mapped_column(String(100))
+
+
+class CareerBoard(UUIDPk, Base):
+    """A company's job board (Greenhouse, Lever, Workday...), found by a career-site search or by
+    looking up a company seen hiring elsewhere. Career-site searches check a random few, so coverage
+    grows over time."""
+
+    __tablename__ = "career_boards"
+    __table_args__ = (UniqueConstraint("ats", "board"),)
+
+    ats: Mapped[str] = mapped_column(String(32))
+    board: Mapped[str] = mapped_column(String(200))
+    company: Mapped[str] = mapped_column(String(300))
+    first_seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    last_seen_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
+
+
+class CareerProbe(Base):
+    """A company whose boards were looked for (by guessing their ids), so it isn't looked up again
+    on every run."""
+
+    __tablename__ = "career_probes"
+
+    company_norm: Mapped[str] = mapped_column(String(300), primary_key=True)
+    company: Mapped[str] = mapped_column(String(300))
+    boards_found: Mapped[int] = mapped_column(default=0)
+    probed_at: Mapped[datetime] = mapped_column(server_default=func.now())

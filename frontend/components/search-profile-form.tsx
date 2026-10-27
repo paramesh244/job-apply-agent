@@ -262,7 +262,10 @@ export function SearchProfileForm({
               <Checkbox key={pl.id} label={pl.label} checked={p.platforms.includes(pl.id)} onChange={() => set("platforms", toggle(p.platforms, pl.id))} />
             ))}
           </div>
-          <p className="text-xs text-muted">The agent also needs the platform connected and switched on in the Overview.</p>
+          <p className="text-xs text-muted">
+            The agent also needs the platform connected and switched on in the Overview. Career sites, once switched on,
+            are searched for every profile; companies on your never-apply list are skipped.
+          </p>
         </div>
         <Field label="Never apply to">
           {(id) => <TagInput id={id} value={p.company_blacklist} onChange={(v) => set("company_blacklist", v)} placeholder="Company name" />}

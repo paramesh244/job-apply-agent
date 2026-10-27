@@ -2,7 +2,8 @@
 
 `discover` (one search profile on one platform): search each title x location, store jobs and
 postings (deduplicated across platforms), create one application per new job, apply the cheap
-filters, and queue an `evaluate` task for each job that's left.
+filters, and queue an `evaluate` task for each job that's left. Career sites also get boards found on
+earlier runs to check again, and remember the boards this run found jobs on.
 
 `evaluate` (one application): open the job page for the applicant count and full description,
 apply the remaining filters, read the job's skills offline and score it. A match queues a `tailor`
@@ -18,14 +19,25 @@ import re
 import time
 import uuid
 from collections import Counter
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models import Application, JDExtraction, Job, JobPosting, PostingSnapshot, SearchProfile, Task
+from app.models import (
+    Application,
+    CareerBoard,
+    CareerProbe,
+    JDExtraction,
+    Job,
+    JobPosting,
+    PostingSnapshot,
+    SearchProfile,
+    Task,
+)
 from app.models.enums import Actor, ApplicationStatus, Platform, WorkMode
 from app.services import queue
 from app.services.discovery.jd import analyse
@@ -38,7 +50,7 @@ from app.services.discovery.matching import (
 )
 from app.services.discovery.parse import dedupe_key, norm_company
 from app.services.discovery.sources import get_source
-from app.services.discovery.types import Found, SearchQuery, SourceError
+from app.services.discovery.types import Board, Found, SearchQuery, SourceError
 from app.services.engine import set_action
 from app.services.events import emit_event
 from app.services.platforms import PLATFORMS
@@ -57,6 +69,12 @@ RESULTS_PER_QUERY = 25
 QUERY_DELAY = (3.0, 7.0)
 DETAIL_GAP_S = 4.0
 DETAILS_FRESH = timedelta(minutes=30)
+# Career sites: companies whose boards are looked up per run (a few requests per hiring system
+# each), how long a lookup counts, and how many known boards each run checks.
+CAREER_PROBES_PER_RUN = 6
+CAREER_PROBE_FRESH = timedelta(days=30)
+CAREER_BOARDS_PER_RUN = 12
+CAREER_BOARDS_FRESH = timedelta(days=30)
 _last_detail: dict[str, float] = {}
 
 
@@ -150,6 +168,90 @@ async def _queries(sp: SearchProfile) -> list[SearchQuery]:
     ]
 
 
+def _blocked(company: str, excluded: list[str]) -> bool:
+    n = norm_company(company)
+    return any(x in n for x in excluded)
+
+
+async def _companies_to_probe(s: AsyncSession, user_id: uuid.UUID, blacklist: list[str]) -> list[str]:
+    """Career sites: companies to look up boards for. First ones seen hiring for this user's
+    searches on other platforms, then any seen in the last week; never ones on the never-apply list,
+    ones looked up lately, or ones whose board is already how the job was found."""
+    excluded = [n for c in blacklist if (n := norm_company(c))]
+    now = datetime.now(UTC)
+    probed = select(CareerProbe.company_norm).where(CareerProbe.probed_at > now - CAREER_PROBE_FRESH)
+    on_board = (
+        select(JobPosting.id)
+        .where(JobPosting.job_id == Job.id, JobPosting.platform == Platform.career_sites)
+        .exists()
+    )
+    fresh = [Job.company_norm.not_in(probed), ~on_board]
+    mine = (
+        select(Job.company, Job.company_norm)
+        .join(Application, Application.job_id == Job.id)
+        .where(Application.user_id == user_id, *fresh)
+        .group_by(Job.company, Job.company_norm)
+        .order_by(func.max(Application.created_at).desc())
+        .limit(CAREER_PROBES_PER_RUN * 3)
+    )
+    recent = (
+        select(Job.company, Job.company_norm)
+        .where(Job.first_seen_at > now - timedelta(days=7), *fresh)
+        .order_by(Job.first_seen_at.desc())
+        .limit(CAREER_PROBES_PER_RUN * 3)
+    )
+    out: dict[str, str] = {}
+    for stmt in (mine, recent):
+        for company, norm in (await s.execute(stmt)).tuples():
+            if norm and norm not in out and not _blocked(company, excluded):
+                out[norm] = company
+    return list(out.values())[:CAREER_PROBES_PER_RUN]
+
+
+async def _remember_boards(s: AsyncSession, boards: list[Board]) -> None:
+    """Career sites: keep boards for later runs (shared by every user)."""
+    for b in {(b.ats, b.board): b for b in boards}.values():
+        await s.execute(
+            insert(CareerBoard)
+            .values(ats=b.ats, board=b.board, company=b.company[:300])
+            .on_conflict_do_update(
+                index_elements=["ats", "board"], set_={"company": b.company[:300], "last_seen_at": func.now()}
+            )
+        )
+
+
+async def _record_probes(s: AsyncSession, found: dict[str, list[Board]]) -> None:
+    for company, boards in found.items():
+        values = {"company": company[:300], "boards_found": len(boards)}
+        await s.execute(
+            insert(CareerProbe)
+            .values(company_norm=norm_company(company)[:300], **values)
+            .on_conflict_do_update(index_elements=["company_norm"], set_={**values, "probed_at": func.now()})
+        )
+    await _remember_boards(s, [b for bs in found.values() for b in bs])
+
+
+async def _with_boards(
+    s: AsyncSession, queries: list[SearchQuery], blacklist: list[str], new: list[Board]
+) -> list[SearchQuery]:
+    """Career sites: add the boards just found plus a random few known ones, leaving out companies on
+    the never-apply list (the source also skips those among the boards its web search finds)."""
+    excluded = [n for c in blacklist if (n := norm_company(c))]
+    boards = {(b.ats, b.board): b for b in new if not _blocked(b.company, excluded)}
+    rows = await s.scalars(
+        select(CareerBoard)
+        .where(CareerBoard.last_seen_at > datetime.now(UTC) - CAREER_BOARDS_FRESH)
+        .order_by(func.random())
+        .limit(CAREER_BOARDS_PER_RUN * 3)
+    )
+    for r in rows:
+        if len(boards) >= max(CAREER_BOARDS_PER_RUN, len(new)):
+            break
+        if not _blocked(r.company, excluded):
+            boards.setdefault((r.ats, r.board), Board(r.ats, r.board, r.company))
+    return [replace(q, boards=tuple(boards.values()), exclude_companies=tuple(blacklist)) for q in queries]
+
+
 async def run_discover(sessions: Sessions, task: Task) -> dict[str, Any]:
     payload = task.payload
     user_id = task.user_id
@@ -162,6 +264,9 @@ async def run_discover(sessions: Sessions, task: Task) -> dict[str, Any]:
             return {"skipped": "search profile deleted or paused"}
         rules = ProfileRules.of(sp)
         queries = await _queries(sp)
+        blacklist = list(sp.company_blacklist)
+        career = platform == Platform.career_sites.value
+        to_probe = await _companies_to_probe(s, user_id, blacklist) if career else []
         sp_id, sp_name, sp_mode = sp.id, sp.name, sp.mode
 
     source = get_source(platform)
@@ -169,6 +274,21 @@ async def run_discover(sessions: Sessions, task: Task) -> dict[str, Any]:
     tally: Counter[str] = Counter()
     filtered: Counter[str] = Counter()
     errors: list[str] = []
+
+    new_boards: list[Board] = []
+    if career:
+        find_boards = getattr(source, "find_boards", None)
+        if to_probe and find_boards is not None:
+            async with sessions() as s:
+                await queue.check_cancelled(s, task.id)
+                await set_action(s, user_id, f"Looking up the career sites of {len(to_probe)} companies")
+            found_boards: dict[str, list[Board]] = await find_boards(to_probe)
+            new_boards = [b for bs in found_boards.values() for b in bs]
+            async with sessions() as s:
+                await _record_probes(s, found_boards)
+                await s.commit()
+        async with sessions() as s:
+            queries = await _with_boards(s, queries, blacklist, new_boards)
 
     for i, q in enumerate(queries):
         if i:
@@ -185,6 +305,7 @@ async def run_discover(sessions: Sessions, task: Task) -> dict[str, Any]:
         tally["found"] += len(found)
         async with sessions() as s:
             await queue.check_cancelled(s, task.id)
+            await _remember_boards(s, [Board(**b) for f in found if (b := f.raw.get("board"))])
             for f in found:
                 job, posting = await _upsert(s, f)
                 exists = await s.scalar(
@@ -252,6 +373,8 @@ async def run_discover(sessions: Sessions, task: Task) -> dict[str, Any]:
             )
         if tally["to_check"]:
             msg += f", {tally['to_check']} to check"
+        if companies := len({b.company for b in new_boards}):
+            msg += f"; found the job boards of {companies} more compan{'y' if companies == 1 else 'ies'}"
         if errors:
             msg += f". {len(errors)} of {len(queries)} searches failed: {errors[0]}"
         await emit_event(

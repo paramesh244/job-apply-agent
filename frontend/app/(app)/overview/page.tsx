@@ -35,7 +35,7 @@ function PlatformSwitches() {
     <>
       <ul className="grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
         {data.platforms.map((p) => {
-          const connected = p.status === "connected";
+          const connected = p.status === "connected" || !p.needs_session;
           return (
             <li key={p.id} className="flex items-center gap-3 bg-surface px-4 py-3">
               <div className="min-w-0 flex-1">
@@ -87,7 +87,7 @@ export default function OverviewPage() {
     { done: !!profile, title: "Upload your master resume", body: "It becomes the only source of truth for every tailored resume.", href: "/resumes" },
     { done: !!searchProfiles?.length, title: "Describe the jobs you want", body: "Titles, skills, locations, and the freshness and competition limits.", href: "/preferences" },
     { done: (answers?.length ?? 0) >= 3, title: "Save your common answers", body: "Notice period, CTC, links. Asked on almost every application.", href: "/preferences#answers" },
-    { done: !!platforms?.platforms.some((p) => p.status === "connected"), title: "Connect a job platform", body: "Sign in to LinkedIn, Naukri or another site so the agent can apply there.", href: "/platforms" },
+    { done: !!platforms?.platforms.some((p) => p.status === "connected" || (!p.needs_session && p.enabled)), title: "Connect a job platform", body: "Sign in to LinkedIn, Naukri or another site so the agent can apply there.", href: "/platforms" },
     { done: !!me?.tos_ack_at, title: "Review the automation warning", body: "Required before anything is submitted on your behalf.", href: "/preferences#automation" },
   ];
   const remaining = steps.filter((s) => !s.done).length;

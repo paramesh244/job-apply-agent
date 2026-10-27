@@ -182,8 +182,10 @@ export interface PlatformItem {
   max_hour: number;
   max_day: number;
   login_window_open: boolean;
-  /** The agent can search this platform (LinkedIn, Naukri, Indeed so far). */
+  /** The agent can search this platform (LinkedIn, Naukri, Indeed, Career sites so far). */
   searchable: boolean;
+  /** Career sites are public: nothing to connect, switching them on is enough. */
+  needs_session: boolean;
 }
 export interface PlatformsResponse {
   login_window_available: boolean;

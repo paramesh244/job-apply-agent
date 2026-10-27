@@ -94,6 +94,7 @@ def default_platform_settings() -> dict[str, Any]:
         "foundit": {"enabled": False, "max_hour": 3, "max_day": 10, "cooldown_s": [180, 480]},
         "instahyre": {"enabled": False, "max_hour": 3, "max_day": 10, "cooldown_s": [180, 480]},
         "wellfound": {"enabled": False, "max_hour": 2, "max_day": 8, "cooldown_s": [180, 480]},
+        "career_sites": {"enabled": False, "max_hour": 3, "max_day": 10, "cooldown_s": [180, 480]},
     }
 
 

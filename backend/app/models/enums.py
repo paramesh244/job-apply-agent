@@ -17,6 +17,7 @@ class Platform(StrEnum):
     foundit = "foundit"
     instahyre = "instahyre"
     wellfound = "wellfound"
+    career_sites = "career_sites"  # companies' own job boards (Greenhouse, Lever, Workday...)
     external = "external"
     email_alert = "email_alert"
 

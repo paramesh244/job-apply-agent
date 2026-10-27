@@ -13,14 +13,17 @@ _instances: dict[str, Source] = {}
 
 
 def _register() -> None:
+    from app.services.discovery.sources.career_sites import CareerSitesSource
     from app.services.discovery.sources.jobspy_sources import IndeedSource, NaukriSource
     from app.services.discovery.sources.linkedin import LinkedInSource
 
-    _FACTORIES.update(linkedin=LinkedInSource, naukri=NaukriSource, indeed=IndeedSource)
+    _FACTORIES.update(
+        linkedin=LinkedInSource, naukri=NaukriSource, indeed=IndeedSource, career_sites=CareerSitesSource
+    )
 
 
 # Platforms the agent can search today. The others can be connected, but searching them comes later.
-DISCOVERY_PLATFORMS: frozenset[str] = frozenset({"linkedin", "naukri", "indeed"})
+DISCOVERY_PLATFORMS: frozenset[str] = frozenset({"linkedin", "naukri", "indeed", "career_sites"})
 
 
 def get_source(platform: str) -> Source:

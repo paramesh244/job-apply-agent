@@ -20,8 +20,10 @@ class PlatformOut(BaseModel):
     max_hour: int
     max_day: int
     login_window_open: bool = False
-    # Whether the agent can search this platform yet (LinkedIn, Naukri, Indeed).
+    # Whether the agent can search this platform yet (LinkedIn, Naukri, Indeed, Career sites).
     searchable: bool = False
+    # Career sites are public: nothing to connect, switching them on is enough.
+    needs_session: bool = True
 
 
 class PlatformsOut(BaseModel):

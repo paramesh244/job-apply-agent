@@ -37,6 +37,16 @@ def _platform(platform_id: str) -> PlatformInfo:
     return info
 
 
+def _signin_platform(platform_id: str) -> PlatformInfo:
+    """A platform that's used through a saved sign-in session."""
+    info = _platform(platform_id)
+    if not info.needs_session:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"{info.label} don't need signing in. Switch them on instead."
+        )
+    return info
+
+
 async def _engine_settings(session: SessionDep, user: User) -> EngineSettings:
     es = await session.get(EngineSettings, user.id)
     if es is None:
@@ -60,7 +70,7 @@ def _out(
     return PlatformOut(
         id=info.id,
         label=info.label,
-        domain=info.domains[0],
+        domain=info.domains[0] if info.domains else "",
         status=row.status.value if row else "not_connected",
         captured_at=row.captured_at if row else None,
         last_verified_at=row.last_verified_at if row else None,
@@ -69,6 +79,7 @@ def _out(
         max_day=int(settings.get("max_day", 0)),
         login_window_open=window_open,
         searchable=info.id in DISCOVERY_PLATFORMS,
+        needs_session=info.needs_session,
     )
 
 
@@ -118,9 +129,10 @@ async def list_platforms(user: CurrentUser, session: SessionDep, browser: LoginB
 async def update_platform(
     platform_id: str, body: PlatformUpdate, user: CurrentUser, session: SessionDep, browser: LoginBrowserDep
 ) -> PlatformOut:
-    """Switch a platform on or off for the agent. Switching on needs a connected session."""
+    """Switch a platform on or off for the agent. Switching on needs a connected session, except for
+    career sites."""
     info = _platform(platform_id)
-    if body.enabled:
+    if body.enabled and info.needs_session:
         row = await _session_row(session, user, info)
         if row is None or row.status != SessionStatus.connected:
             raise HTTPException(status.HTTP_409_CONFLICT, f"Connect {info.label} before switching it on.")
@@ -143,7 +155,7 @@ async def upload_session(
     platform_id: str, body: SessionFileIn, user: CurrentUser, session: SessionDep, browser: LoginBrowserDep
 ) -> PlatformOut:
     """Connect by pasting an exported cookie file (or a Playwright storage state)."""
-    info = _platform(platform_id)
+    info = _signin_platform(platform_id)
     try:
         raw = json.loads(body.content)
     except json.JSONDecodeError as e:
@@ -186,7 +198,7 @@ async def open_login_window(
     platform_id: str, user: CurrentUser, session: SessionDep, browser: LoginBrowserDep
 ) -> PlatformOut:
     """Open a Chromium window on this computer at the platform's sign-in page."""
-    info = _platform(platform_id)
+    info = _signin_platform(platform_id)
     if not get_settings().login_window_enabled:
         raise HTTPException(status.HTTP_409_CONFLICT,
                             "Sign-in windows are turned off on this server. Paste a session file instead.")
@@ -203,7 +215,7 @@ async def finish_login_window(
 ) -> PlatformOut:
     """Save the session from the sign-in window and close it. If the user isn't signed in yet, the
     window stays open."""
-    info = _platform(platform_id)
+    info = _signin_platform(platform_id)
     try:
         state = await browser.capture(user.id, info.id, lambda s: normalize_storage_state(s, info))
     except SessionStateError as e:
@@ -221,6 +233,6 @@ async def finish_login_window(
 
 @router.delete("/{platform_id}/login-window", status_code=status.HTTP_204_NO_CONTENT)
 async def cancel_login_window(platform_id: str, user: CurrentUser, browser: LoginBrowserDep) -> Response:
-    info = _platform(platform_id)
+    info = _signin_platform(platform_id)
     await browser.cancel(user.id, info.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
