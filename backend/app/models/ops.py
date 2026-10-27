@@ -109,6 +109,8 @@ class EngineSettings(Base):
     discover_every_min: Mapped[int] = mapped_column(default=60)
     platforms: Mapped[dict[str, Any]] = mapped_column(default=default_platform_settings)
     failure_pause_after: Mapped[int] = mapped_column(default=3)
+    # Off: matched jobs get the user's best-fitting uploaded role resume instead of a tailored one.
+    tailor_resumes: Mapped[bool] = mapped_column(default=True)
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
 

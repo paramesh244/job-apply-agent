@@ -124,6 +124,17 @@ export interface SearchProfile extends SearchProfileInput {
   created_at: string;
   updated_at: string;
 }
+/** The resume uploaded on a search profile, sent as is when tailoring is off. */
+export interface RoleResume {
+  id: string;
+  search_profile_id: string;
+  filename: string;
+  skills: string[];
+  created_at: string;
+}
+export interface Preferences {
+  tailor_resumes: boolean;
+}
 
 export type AnswerType = "text" | "number" | "boolean" | "choice" | "url";
 export interface AnswerInput {
@@ -341,7 +352,18 @@ export interface ResumeVersion {
   diff: ResumeDiff;
   validation_report: ValidationReport;
 }
+/** With tailoring off: the uploaded resume a job uses. All null means the master resume as uploaded. */
+export interface ChosenResume {
+  id: string | null;
+  filename: string | null;
+  search_profile_id: string | null;
+  search_profile: string | null;
+  reason: string | null;
+}
 export interface JobResume {
+  /** The user's switch: tailored resumes, or their uploaded role resumes. */
+  tailoring: boolean;
+  chosen: ChosenResume | null;
   resume: ResumeVersion | null;
   /** Tailoring is queued or running. */
   pending: boolean;

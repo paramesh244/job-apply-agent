@@ -48,6 +48,10 @@ class Application(UUIDPk, Timestamps, Base):
     resume_version_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("resume_versions.id", ondelete="SET NULL", use_alter=True)
     )
+    # With tailoring off: the uploaded role resume picked for this job (none: the master resume file).
+    role_resume_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("role_resumes.id", ondelete="SET NULL")
+    )
     needs_attention_reason: Mapped[str | None] = mapped_column(Text)
     submitted_at: Mapped[datetime | None]
     applicants_at_submit: Mapped[int | None]

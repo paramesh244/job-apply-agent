@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Download, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { ChosenResumePanel } from "@/components/role-resume";
 import { Button } from "@/components/ui/button";
 import { ErrorText } from "@/components/ui/form";
 import { Badge, Spinner } from "@/components/ui/misc";
@@ -311,6 +312,7 @@ export function TailoredResume({ jobId }: { jobId: string }) {
   if (state.isLoading) return null;
   if (state.error) return <ErrorText>{state.error.message}</ErrorText>;
   const s = state.data!;
+  if (!s.tailoring && s.chosen) return <ChosenResumePanel chosen={s.chosen} />;
   const resume = s.resume;
   const status = resume ? RESUME_STATUS[resume.validation_status] : null;
 

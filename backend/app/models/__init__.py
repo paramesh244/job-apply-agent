@@ -12,7 +12,14 @@ from app.models.base import Base
 from app.models.job import JDExtraction, Job, JobPosting, PostingSnapshot
 from app.models.notify import EmailMessage, NotificationChannel, OAuthToken
 from app.models.ops import EngineSettings, EngineState, Event, LLMCall, PlatformSession, Task, WorkerHeartbeat
-from app.models.profile import AnswerBankEntry, MasterProfile, ResumeTemplate, SearchProfile, SkillAlias
+from app.models.profile import (
+    AnswerBankEntry,
+    MasterProfile,
+    ResumeTemplate,
+    RoleResume,
+    SearchProfile,
+    SkillAlias,
+)
 from app.models.user import User
 
 __all__ = [
@@ -38,6 +45,7 @@ __all__ = [
     "Reminder",
     "ResumeTemplate",
     "ResumeVersion",
+    "RoleResume",
     "SearchProfile",
     "SkillAlias",
     "Task",

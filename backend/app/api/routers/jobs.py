@@ -24,13 +24,14 @@ from app.models import (
 )
 from app.models.enums import ApplicationStatus, TaskStatus
 from app.schemas.agent import JobDetailOut, JobItem, JobsOut, PostingOut
-from app.schemas.resume import JobResumeOut
+from app.schemas.resume import ChosenResumeOut, JobResumeOut
 from app.services.discovery.pipeline import user_skills
 from app.services.engine import worker_online
 from app.services.events import event_to_dict
 from app.services.profile.schema import MasterProfileData
 from app.services.profile.store import current_profile
-from app.services.resume import MANUAL_PRIORITY, enqueue_tailor, tailor_key
+from app.services.resume import MANUAL_PRIORITY, enqueue_tailor, tailor_key, tailoring_on
+from app.services.resume.roles import candidates, fit, jd_for, pick
 from app.services.resume.service import MANUAL_STATUSES, tailor_state
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -165,6 +166,30 @@ async def get_job(application_id: uuid.UUID, user: CurrentUser, session: Session
     )
 
 
+async def _chosen(session: SessionDep, app: Application) -> ChosenResumeOut:
+    """The role resume the agent picked when the job matched. Jobs matched while tailoring was on
+    haven't been given one, so they show the one that would be picked now."""
+    job = await session.get(Job, app.job_id)
+    assert job is not None
+    jd = await jd_for(session, job)
+    found = await candidates(session, app.user_id)
+    stored = next((c for c in found if c.resume.id == app.role_resume_id), None)
+    best = pick(found, title=job.title, jd=jd, description=job.description, found_by=app.search_profile_id)
+    if stored:
+        c, why = stored, fit(stored, title=job.title, jd=jd, description=job.description)[1]
+    elif best:
+        c, why = best.candidate, best.reason
+    else:
+        return ChosenResumeOut()
+    return ChosenResumeOut(
+        id=c.resume.id,
+        filename=c.resume.filename,
+        search_profile_id=c.profile.id,
+        search_profile=c.profile.name,
+        reason=why,
+    )
+
+
 async def _resume_state(session: SessionDep, user_id: uuid.UUID, app: Application) -> JobResumeOut:
     resume = None
     if app.resume_version_id and (rv := await session.get(ResumeVersion, app.resume_version_id)):
@@ -178,7 +203,10 @@ async def _resume_state(session: SessionDep, user_id: uuid.UUID, app: Applicatio
         reason = "Tailored resumes are made for matched jobs"
     elif await current_profile(session, user_id) is None:
         reason = "Upload your master resume first"
+    tailoring = await tailoring_on(session, user_id)
     return JobResumeOut(
+        tailoring=tailoring,
+        chosen=None if tailoring else await _chosen(session, app),
         resume=resume,
         pending=pending,
         error=error,

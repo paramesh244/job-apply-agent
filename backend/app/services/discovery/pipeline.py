@@ -6,7 +6,8 @@ filters, and queue an `evaluate` task for each job that's left.
 
 `evaluate` (one application): open the job page for the applicant count and full description,
 apply the remaining filters, read the job's skills offline and score it. A match queues a `tailor`
-task for its resume (app.services.resume).
+task for its resume (app.services.resume), or, with tailoring off, gets the best-fitting role resume
+the user uploaded (app.services.resume.roles).
 """
 
 from __future__ import annotations
@@ -44,7 +45,8 @@ from app.services.platforms import PLATFORMS
 from app.services.profile.schema import MasterProfileData
 from app.services.profile.skills import normalize_skills
 from app.services.profile.store import current_profile
-from app.services.resume import enqueue_tailor
+from app.services.resume import enqueue_tailor, tailoring_on
+from app.services.resume.roles import use_role_resume
 
 Sessions = async_sessionmaker[AsyncSession]
 
@@ -460,7 +462,9 @@ async def run_evaluate(sessions: Sessions, task: Task) -> dict[str, Any]:
                 message=f"Matched {total}/100: {job.title} at {job.company} ({_label(platform)})",
                 data={"score": total, "platform": platform},
             )
-            if master is not None:
+            if not await tailoring_on(s, user_id):
+                await use_role_resume(s, app, job, jd)
+            elif master is not None:
                 await enqueue_tailor(s, user_id, app.id, manual=bool(task.payload.get("manual")))
         await set_action(s, user_id, None)
         await s.commit()

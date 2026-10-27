@@ -27,7 +27,19 @@ class ResumeVersionOut(BaseModel):
     validation_report: dict[str, Any]
 
 
+class ChosenResumeOut(BaseModel):
+    """With tailoring off: the uploaded resume this job uses."""
+
+    id: uuid.UUID | None = None  # the role resume; None = the master resume as uploaded
+    filename: str | None = None
+    search_profile_id: uuid.UUID | None = None
+    search_profile: str | None = None
+    reason: str | None = None  # why it fits this job
+
+
 class JobResumeOut(BaseModel):
+    tailoring: bool  # the user's switch: tailored resumes, or their uploaded role resumes
+    chosen: ChosenResumeOut | None  # set when tailoring is off
     resume: ResumeVersionOut | None
     pending: bool  # tailoring is queued or running
     error: str | None  # why the last attempt gave up

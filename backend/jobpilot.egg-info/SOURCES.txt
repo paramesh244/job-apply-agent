@@ -18,6 +18,7 @@ app/api/routers/jobs.py
 app/api/routers/me.py
 app/api/routers/platforms.py
 app/api/routers/profile.py
+app/api/routers/resumes.py
 app/api/routers/search_profiles.py
 app/llm/__init__.py
 app/llm/anthropic_provider.py
@@ -25,7 +26,9 @@ app/llm/fake.py
 app/llm/pricing.py
 app/llm/provider.py
 app/llm/service.py
+app/llm/prompts/judge_claims.md
 app/llm/prompts/parse_resume.md
+app/llm/prompts/tailor_resume.md
 app/models/__init__.py
 app/models/application.py
 app/models/base.py
@@ -42,6 +45,7 @@ app/schemas/auth.py
 app/schemas/common.py
 app/schemas/platforms.py
 app/schemas/profile.py
+app/schemas/resume.py
 app/schemas/search_profile.py
 app/security/__init__.py
 app/security/auth.py
@@ -72,6 +76,16 @@ app/services/profile/parse_resume.py
 app/services/profile/schema.py
 app/services/profile/skills.py
 app/services/profile/store.py
+app/services/resume/__init__.py
+app/services/resume/assemble.py
+app/services/resume/claims.py
+app/services/resume/diff.py
+app/services/resume/model.py
+app/services/resume/offline.py
+app/services/resume/render.py
+app/services/resume/service.py
+app/services/resume/tailor.py
+app/services/resume/templates/ats_classic.html.j2
 app/storage/__init__.py
 app/storage/base.py
 app/storage/local.py

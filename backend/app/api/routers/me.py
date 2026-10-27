@@ -11,6 +11,7 @@ from app.llm.service import month_spend, month_start
 from app.models import LLMCall, User
 from app.models.enums import Actor
 from app.schemas.auth import UsageOut, UserOut, UserUpdate
+from app.services import engine
 from app.services.events import emit_event
 
 router = APIRouter(prefix="/me", tags=["me"])
@@ -18,6 +19,11 @@ router = APIRouter(prefix="/me", tags=["me"])
 
 class TosAckIn(BaseModel):
     accept: bool
+
+
+class PreferencesIO(BaseModel):
+    # Off: matched jobs get the best-fitting resume uploaded on a search profile, sent as is.
+    tailor_resumes: bool
 
 
 @router.get("", response_model=UserOut)
@@ -31,6 +37,31 @@ async def update_me(body: UserUpdate, user: CurrentUser, session: SessionDep) ->
         user.full_name = body.full_name.strip() or None
     await session.commit()
     return user
+
+
+@router.get("/preferences", response_model=PreferencesIO)
+async def get_preferences(user: CurrentUser, session: SessionDep) -> PreferencesIO:
+    es = await engine.get_settings(session, user.id)
+    await session.commit()  # get_settings may have created the row
+    return PreferencesIO(tailor_resumes=es.tailor_resumes)
+
+
+@router.put("/preferences", response_model=PreferencesIO)
+async def update_preferences(body: PreferencesIO, user: CurrentUser, session: SessionDep) -> PreferencesIO:
+    es = await engine.get_settings(session, user.id)
+    if es.tailor_resumes != body.tailor_resumes:
+        es.tailor_resumes = body.tailor_resumes
+        await emit_event(
+            session,
+            user_id=user.id,
+            type="preferences.tailoring",
+            actor=Actor.user,
+            message="Turned on tailored resumes: each match gets a resume tailored to the job"
+            if body.tailor_resumes
+            else "Turned off tailored resumes: each match gets the best fit of your uploaded role resumes",
+        )
+    await session.commit()
+    return PreferencesIO(tailor_resumes=es.tailor_resumes)
 
 
 @router.post("/tos-ack", response_model=UserOut)

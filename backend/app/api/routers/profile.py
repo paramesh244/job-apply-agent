@@ -53,10 +53,8 @@ async def list_versions(user: CurrentUser, session: SessionDep) -> list[ProfileV
     ]
 
 
-@router.post("/upload", response_model=ProfileOut, status_code=status.HTTP_201_CREATED)
-async def upload_resume(
-    file: UploadFile, user: CurrentUser, session: SessionDep, llm: LLMDep, storage: StorageDep
-) -> ProfileOut:
+async def read_upload(file: UploadFile) -> tuple[str, str, bytes]:
+    """(filename, sniffed content type, bytes) of an uploaded resume, within the size limit."""
     max_bytes = get_settings().max_upload_mb * 1024 * 1024
     data = await file.read(max_bytes + 1)
     if len(data) > max_bytes:
@@ -66,6 +64,14 @@ async def upload_resume(
         content_type = sniff_type(filename, data)
     except UnsupportedFile as e:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(e)) from e
+    return filename, content_type, data
+
+
+@router.post("/upload", response_model=ProfileOut, status_code=status.HTTP_201_CREATED)
+async def upload_resume(
+    file: UploadFile, user: CurrentUser, session: SessionDep, llm: LLMDep, storage: StorageDep
+) -> ProfileOut:
+    filename, content_type, data = await read_upload(file)
 
     key = user_key(user.id, "resumes", "master", f"{uuid.uuid4().hex}.{EXTENSIONS[content_type]}")
     await storage.put(key, data, content_type)

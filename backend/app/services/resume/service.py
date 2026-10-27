@@ -28,7 +28,7 @@ from app.services.engine import set_action
 from app.services.events import emit_event
 from app.services.profile.schema import MasterProfileData
 from app.services.profile.store import current_profile
-from app.services.resume import tailor_key
+from app.services.resume import tailor_key, tailoring_on
 from app.services.resume.diff import build_diff
 from app.services.resume.model import TailoredResume
 from app.services.resume.offline import JobInfo
@@ -166,6 +166,8 @@ async def run_tailor(sessions: Sessions, task: Task) -> dict[str, Any]:
             return {"skipped": f"job is {app.status.value}"}
         if app.resume_version_id and not manual:
             return {"skipped": "already tailored"}
+        if not manual and not await tailoring_on(s, user_id):
+            return {"skipped": "tailoring is off"}
         profile = await current_profile(s, user_id)
         if profile is None:
             return {"skipped": "no master profile"}

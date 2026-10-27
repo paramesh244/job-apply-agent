@@ -89,6 +89,23 @@ class SearchProfile(UUIDPk, Timestamps, Base):
     naukri_swap_profile_resume: Mapped[bool] = mapped_column(default=True)
 
 
+class RoleResume(UUIDPk, CreatedAt, Base):
+    """A resume the user wrote for one kind of role, uploaded on its search profile. With tailoring
+    off, the agent sends whichever of these fits the job best instead of a tailored one."""
+
+    __tablename__ = "role_resumes"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    search_profile_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("search_profiles.id", ondelete="CASCADE"), unique=True
+    )
+    storage_key: Mapped[str] = mapped_column(String(512))
+    filename: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(100))
+    # Normalized skills read from the file, used to pick a resume for each job.
+    skills: Mapped[list[str]] = mapped_column(TextArray, default=list)
+
+
 class AnswerBankEntry(UUIDPk, Timestamps, Base):
     __tablename__ = "answer_bank"
     __table_args__ = (UniqueConstraint("user_id", "key"),)

@@ -104,3 +104,11 @@ class SearchProfileOut(SearchProfileBase, ORMModel):
     created_at: datetime
     updated_at: datetime
     work_modes: list[WorkMode]  # type: ignore[assignment]
+
+
+class RoleResumeOut(ORMModel):
+    id: uuid.UUID
+    search_profile_id: uuid.UUID
+    filename: str
+    skills: list[str]
+    created_at: datetime

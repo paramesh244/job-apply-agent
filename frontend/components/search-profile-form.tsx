@@ -3,11 +3,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 
+import { RoleResumePicker } from "@/components/role-resume";
 import { Button } from "@/components/ui/button";
 import { Checkbox, ErrorText, Field, Input, Select } from "@/components/ui/form";
 import { TagInput } from "@/components/ui/tag-input";
 import { api, ApiError, json } from "@/lib/api";
-import { useMe } from "@/lib/hooks";
+import { useMe, usePreferences, useRoleResumes } from "@/lib/hooks";
 import type { ApplyMode, SearchProfile, SearchProfileInput, WorkMode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -84,6 +85,8 @@ export function SearchProfileForm({
 }) {
   const qc = useQueryClient();
   const { data: me } = useMe();
+  const { data: prefs } = usePreferences();
+  const { data: roleResumes } = useRoleResumes();
   const [p, setP] = useState<SearchProfileInput>(() => {
     if (!initial) return EMPTY_PROFILE;
     // Copy only the editable fields (drops id/created_at/updated_at).
@@ -92,21 +95,42 @@ export function SearchProfileForm({
     return editable as unknown as SearchProfileInput;
   });
   const [confirmAuto, setConfirmAuto] = useState(initial?.mode === "auto");
+  // Set once the profile exists, so a retry after a failed resume upload updates it instead of
+  // creating it again.
+  const [savedId, setSavedId] = useState(initial?.id);
+  const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const [removeResume, setRemoveResume] = useState(false);
+  const currentResume = roleResumes?.find((r) => r.search_profile_id === savedId);
   const [error, setError] = useState<string>();
   const set = <K extends keyof SearchProfileInput>(k: K, v: SearchProfileInput[K]) => setP((s) => ({ ...s, [k]: v }));
   const toggle = <T extends string>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const body = { ...p, confirm_auto: p.mode === "auto" ? confirmAuto : false };
-      return initial
-        ? api<SearchProfile>(`/search-profiles/${initial.id}`, { method: "PUT", body: json(body) })
-        : api<SearchProfile>("/search-profiles", { method: "POST", body: json(body) });
-    },
-    onSuccess: () => {
+      const saved = savedId
+        ? await api<SearchProfile>(`/search-profiles/${savedId}`, { method: "PUT", body: json(body) })
+        : await api<SearchProfile>("/search-profiles", { method: "POST", body: json(body) });
+      setSavedId(saved.id);
       qc.invalidateQueries({ queryKey: ["search-profiles"] });
-      onDone();
+      try {
+        if (resumeFile) {
+          const fd = new FormData();
+          fd.append("file", resumeFile);
+          await api(`/search-profiles/${saved.id}/resume`, { method: "PUT", body: fd });
+          setResumeFile(null);
+        } else if (removeResume) {
+          await api(`/search-profiles/${saved.id}/resume`, { method: "DELETE" });
+          setRemoveResume(false);
+        }
+      } catch (e) {
+        const why = e instanceof ApiError ? e.message : "Try again.";
+        throw new ApiError(0, `The profile was saved, but not its resume: ${why}`);
+      } finally {
+        qc.invalidateQueries({ queryKey: ["role-resumes"] });
+      }
     },
+    onSuccess: () => onDone(),
     onError: (e) => setError(e instanceof ApiError ? e.message : "Couldn't save the search profile."),
   });
 
@@ -144,6 +168,25 @@ export function SearchProfileForm({
         <Field label="Nice-to-have skills">
           {(id) => <TagInput id={id} value={p.nice_skills} onChange={(v) => set("nice_skills", v)} />}
         </Field>
+      </Group>
+
+      <Group title="Resume for this kind of role">
+        <div className="flex flex-col gap-2 sm:col-span-2">
+          <RoleResumePicker
+            profileId={savedId}
+            current={currentResume}
+            file={resumeFile}
+            remove={removeResume}
+            onFile={setResumeFile}
+            onRemove={setRemoveResume}
+          />
+          <p className="text-xs text-muted">
+            {prefs?.tailor_resumes === false
+              ? "Tailored resumes are off, so matched jobs get whichever of your search profiles' resumes fits the job best, sent exactly as uploaded."
+              : "Used when tailored resumes are switched off in Preferences: each matched job then gets whichever of these fits it best."}{" "}
+            PDF, DOCX or TXT, up to 10 MB.
+          </p>
+        </div>
       </Group>
 
       <Group title="Where">
@@ -297,7 +340,7 @@ export function SearchProfileForm({
       <ErrorText>{error}</ErrorText>
       <div className="flex gap-2">
         <Button type="submit" disabled={save.isPending}>
-          {initial ? "Save changes" : "Create search profile"}
+          {savedId ? "Save changes" : "Create search profile"}
         </Button>
         <Button type="button" variant="ghost" onClick={onDone}>
           Cancel

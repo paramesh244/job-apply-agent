@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { api, json } from "@/lib/api";
-import type { Agent, EventItem, PlatformItem, PlatformsResponse, Usage, User } from "@/lib/types";
+import type { Agent, EventItem, PlatformItem, PlatformsResponse, Preferences, RoleResume, Usage, User } from "@/lib/types";
 
 export function useMe() {
   return useQuery({ queryKey: ["me"], queryFn: () => api<User>("/me"), staleTime: 60_000 });
@@ -12,6 +12,15 @@ export function useMe() {
 
 export function useUsage() {
   return useQuery({ queryKey: ["usage"], queryFn: () => api<Usage>("/me/usage"), staleTime: 60_000 });
+}
+
+export function usePreferences() {
+  return useQuery({ queryKey: ["preferences"], queryFn: () => api<Preferences>("/me/preferences") });
+}
+
+/** The resume uploaded on each search profile (profiles without one are left out). */
+export function useRoleResumes() {
+  return useQuery({ queryKey: ["role-resumes"], queryFn: () => api<RoleResume[]>("/search-profiles/resumes") });
 }
 
 /** Agent status. Polls faster while it's doing something, so the current action stays fresh. */

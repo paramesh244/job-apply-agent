@@ -31,7 +31,7 @@ from app.services import queue
 from app.services.discovery.sources import DISCOVERY_PLATFORMS
 from app.services.events import emit_event
 from app.services.platforms import PLATFORMS, platform_settings
-from app.services.resume import enqueue_tailor
+from app.services.resume import enqueue_tailor, tailoring_on
 
 WORKER_STALE = timedelta(minutes=2)
 # Older matches are past the freshness window that makes applying worthwhile.
@@ -214,6 +214,8 @@ async def requeue_untailored(session: AsyncSession, user_id: uuid.UUID, *, manua
     """Queue tailoring for recent matches without a resume whose tailoring was cancelled (by Stop)
     or never queued. Matches whose tailoring finished or gave up aren't retried here, so a failing
     job can't cost an AI call every minute; the user can still regenerate it."""
+    if not await tailoring_on(session, user_id):
+        return 0
     settled = (
         select(Task.id)
         .where(
