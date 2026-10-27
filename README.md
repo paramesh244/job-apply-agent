@@ -63,7 +63,7 @@ FastAPI API, the background worker, the React dashboard (static build), and Cadd
 
 ## Local development
 
-Requirements: Python 3.11+, Node 20+. Postgres comes from Docker (`docker compose up -d postgres minio`) or
+Requirements: Python 3.11+, Node 24+ (`nvm use` picks it up from `.nvmrc`). Postgres comes from Docker (`docker compose up -d postgres minio`) or
 any Postgres 16 with pgvector.
 
 ```bash
