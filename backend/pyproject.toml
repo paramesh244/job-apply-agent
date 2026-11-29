@@ -18,6 +18,8 @@ dependencies = [
   "cryptography>=42",
   "python-multipart>=0.0.9",
   "anthropic>=0.60",
+  # Career-site web search through OpenAI's built-in web search tool (only that; see app/llm/openai_search.py).
+  "openai>=3.40",
   "pypdf>=4.2",
   "python-docx>=1.1",
   # Tailored resume template (rendered to HTML, then printed to PDF by Chromium).

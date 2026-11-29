@@ -15,6 +15,7 @@ from app.llm.provider import (
     TextPart,
 )
 from app.llm.service import LLMService
+from app.llm.web_search import WebSearchProvider, WebSearchUnavailable
 
 
 @lru_cache
@@ -30,9 +31,20 @@ def _provider() -> LLMProvider:
     return AnthropicProvider(key, refusal_fallback=s.llm_refusal_fallback)
 
 
+@lru_cache
+def web_search_provider() -> WebSearchProvider | None:
+    """OpenAI's web search when OPENAI_API_KEY is set, else none (tests inject FakeWebSearch)."""
+    s = get_settings()
+    if s.openai_api_key is None or not s.openai_api_key.get_secret_value():
+        return None
+    from app.llm.openai_search import OpenAIWebSearch
+
+    return OpenAIWebSearch(s.openai_api_key.get_secret_value())
+
+
 def get_llm() -> LLMService:
     """FastAPI dependency (overridden in tests)."""
-    return LLMService(_provider(), session_factory(), get_settings())
+    return LLMService(_provider(), session_factory(), get_settings(), web_search=web_search_provider())
 
 
 __all__ = [
@@ -44,5 +56,7 @@ __all__ = [
     "LLMResult",
     "LLMService",
     "TextPart",
+    "WebSearchUnavailable",
     "get_llm",
+    "web_search_provider",
 ]

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol
@@ -26,6 +27,7 @@ class SearchQuery:
     # Career sites only: boards found on earlier runs to check again, and companies to skip.
     boards: tuple[Board, ...] = ()
     exclude_companies: tuple[str, ...] = ()
+    user_id: uuid.UUID | None = None  # whose LLM budget the web search counts against
 
 
 @dataclass

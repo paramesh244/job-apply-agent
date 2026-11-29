@@ -140,6 +140,8 @@ CORS_ORIGINS=["http://localhost:$WEB_PORT"]
 # "fake" makes no AI calls. Resumes are still read by the offline reader (RESUME_READER).
 LLM_PROVIDER=$PROVIDER
 ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+# Career sites: OpenAI's web search finds companies' job pages. Without it that search is skipped.
+OPENAI_API_KEY=${OPENAI_API_KEY:-}
 # Your Postgres (needs pgvector). Leave unset to use Postgres in Docker instead.
 # DATABASE_URL=postgresql+asyncpg://user:pass@localhost:5432/jobpilot
 EOF

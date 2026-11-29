@@ -52,10 +52,13 @@ class Settings(BaseSettings):
     # a session file instead.
     login_window_enabled: bool = True
 
-    # --- Career sites ---
-    # Companies' job boards are found by a web search. Without a key it's DuckDuckGo's HTML page,
-    # which limits automated searches; a Brave Search API key (free tier) makes it reliable.
-    brave_search_api_key: SecretStr | None = None
+    # --- Web search (career sites) ---
+    # Companies' job boards are found partly by an LLM searching the web with its built-in search
+    # tool: OpenAI's, when OPENAI_API_KEY is set. Without it that part is skipped.
+    openai_api_key: SecretStr | None = None
+    web_search_model: str = "gpt-5.5"
+    web_search_max_searches: int = 3  # search tool calls per request
+    web_search_usd_per_1k: float = 10.0  # per search call, on top of tokens
 
     # --- LLM ---
     llm_provider: Literal["anthropic", "fake"] = "anthropic"

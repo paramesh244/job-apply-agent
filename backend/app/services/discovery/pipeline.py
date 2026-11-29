@@ -232,7 +232,7 @@ async def _record_probes(s: AsyncSession, found: dict[str, list[Board]]) -> None
 
 
 async def _with_boards(
-    s: AsyncSession, queries: list[SearchQuery], blacklist: list[str], new: list[Board]
+    s: AsyncSession, queries: list[SearchQuery], blacklist: list[str], new: list[Board], user_id: uuid.UUID
 ) -> list[SearchQuery]:
     """Career sites: add the boards just found plus a random few known ones, leaving out companies on
     the never-apply list (the source also skips those among the boards its web search finds)."""
@@ -249,7 +249,10 @@ async def _with_boards(
             break
         if not _blocked(r.company, excluded):
             boards.setdefault((r.ats, r.board), Board(r.ats, r.board, r.company))
-    return [replace(q, boards=tuple(boards.values()), exclude_companies=tuple(blacklist)) for q in queries]
+    return [
+        replace(q, boards=tuple(boards.values()), exclude_companies=tuple(blacklist), user_id=user_id)
+        for q in queries
+    ]
 
 
 async def run_discover(sessions: Sessions, task: Task) -> dict[str, Any]:
@@ -288,7 +291,7 @@ async def run_discover(sessions: Sessions, task: Task) -> dict[str, Any]:
                 await _record_probes(s, found_boards)
                 await s.commit()
         async with sessions() as s:
-            queries = await _with_boards(s, queries, blacklist, new_boards)
+            queries = await _with_boards(s, queries, blacklist, new_boards, user_id)
 
     for i, q in enumerate(queries):
         if i:

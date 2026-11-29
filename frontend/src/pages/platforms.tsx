@@ -181,7 +181,7 @@ function PlatformRow({ p, loginWindow }: { p: PlatformItem; loginWindow: boolean
 }
 
 /** Career sites: public job boards, so there's nothing to connect, only a switch. */
-function PublicPlatformRow({ p }: { p: PlatformItem }) {
+function PublicPlatformRow({ p, webSearch }: { p: PlatformItem; webSearch: boolean }) {
   const toggle = useTogglePlatform();
   return (
     <li className="px-4 py-4">
@@ -192,10 +192,10 @@ function PublicPlatformRow({ p }: { p: PlatformItem }) {
             <Badge tone="navy">No sign-in needed</Badge>
           </div>
           <p className="mt-0.5 max-w-2xl text-sm text-muted">
-            Companies&apos; own job pages. The agent searches the web for your search profiles&apos; titles and locations
-            on the hiring systems most career sites use (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday),
-            reads each company&apos;s board and keeps the jobs that fit. Companies on a profile&apos;s never-apply list are
-            skipped. Boards that had fitting jobs are checked again on later runs.
+            Companies&apos; own job pages. The agent finds companies&apos; job boards on the hiring systems most career
+            sites use (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday) in two ways: an AI web search for your
+            search profiles&apos; titles and locations, and a lookup of companies it has seen hiring on other platforms.
+            It reads each board and keeps the jobs that fit. Companies on a profile&apos;s never-apply list are skipped.
           </p>
           <p className="mt-1.5 max-w-2xl text-xs text-muted">
             When it&apos;s on, every active search profile uses it. Career sites don&apos;t show applicant counts, so
@@ -213,6 +213,12 @@ function PublicPlatformRow({ p }: { p: PlatformItem }) {
           />
         </div>
       </div>
+      {!webSearch && (
+        <p className="mt-3 max-w-2xl rounded border border-amber/30 bg-amber-soft px-3 py-2 text-sm">
+          AI web search is off: add <code className="rounded-sm bg-surface px-1">OPENAI_API_KEY</code> to backend/.env
+          and restart the backend. Until then the agent only checks the boards of companies it has seen.
+        </p>
+      )}
       {toggle.error && (
         <div className="mt-3">
           <ErrorText>{toggle.error.message}</ErrorText>
@@ -248,7 +254,7 @@ export default function PlatformsPage() {
             p.needs_session ? (
               <PlatformRow key={p.id} p={p} loginWindow={data.login_window_available} />
             ) : (
-              <PublicPlatformRow key={p.id} p={p} />
+              <PublicPlatformRow key={p.id} p={p} webSearch={data.career_web_search} />
             ),
           )}
         </ul>

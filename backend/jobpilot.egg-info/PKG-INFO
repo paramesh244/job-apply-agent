@@ -17,6 +17,7 @@ Requires-Dist: pyjwt>=2.8
 Requires-Dist: cryptography>=42
 Requires-Dist: python-multipart>=0.0.9
 Requires-Dist: anthropic>=0.60
+Requires-Dist: openai>=3.40
 Requires-Dist: pypdf>=4.2
 Requires-Dist: python-docx>=1.1
 Requires-Dist: jinja2>=3.1

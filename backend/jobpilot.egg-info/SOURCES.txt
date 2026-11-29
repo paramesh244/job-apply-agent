@@ -23,9 +23,11 @@ app/api/routers/search_profiles.py
 app/llm/__init__.py
 app/llm/anthropic_provider.py
 app/llm/fake.py
+app/llm/openai_search.py
 app/llm/pricing.py
 app/llm/provider.py
 app/llm/service.py
+app/llm/web_search.py
 app/llm/prompts/judge_claims.md
 app/llm/prompts/parse_resume.md
 app/llm/prompts/tailor_resume.md
@@ -61,7 +63,11 @@ app/services/discovery/matching.py
 app/services/discovery/parse.py
 app/services/discovery/pipeline.py
 app/services/discovery/types.py
+app/services/discovery/career/__init__.py
+app/services/discovery/career/ats.py
+app/services/discovery/career/search.py
 app/services/discovery/sources/__init__.py
+app/services/discovery/sources/career_sites.py
 app/services/discovery/sources/jobspy_sources.py
 app/services/discovery/sources/linkedin.py
 app/services/platforms/__init__.py
@@ -83,6 +89,7 @@ app/services/resume/diff.py
 app/services/resume/model.py
 app/services/resume/offline.py
 app/services/resume/render.py
+app/services/resume/roles.py
 app/services/resume/service.py
 app/services/resume/tailor.py
 app/services/resume/templates/ats_classic.html.j2

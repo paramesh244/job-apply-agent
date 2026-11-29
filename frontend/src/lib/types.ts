@@ -189,6 +189,8 @@ export interface PlatformItem {
 }
 export interface PlatformsResponse {
   login_window_available: boolean;
+  /** Career sites: whether an AI web search (OpenAI) is configured to find companies' job pages. */
+  career_web_search: boolean;
   platforms: PlatformItem[];
 }
 

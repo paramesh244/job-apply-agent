@@ -3,7 +3,8 @@
 Companies come from two places. `find_boards` takes companies the agent has seen hiring for jobs
 like the user's (on LinkedIn, Naukri...) and looks for their boards on the hiring systems most career
 sites run on (Greenhouse, Lever, Ashby, Workable, SmartRecruiters); the pipeline remembers the boards
-in `career_boards`. `search` asks a web search engine for job pages with the title on those systems
+in `career_boards`. `search` has an LLM search the web (its built-in search tool, see
+app.llm.web_search) for job pages with the title on those systems
 and Workday, then reads each board it turned up, plus the remembered boards the pipeline passes, and
 keeps the jobs that fit. Companies on the search profile's never-apply list are skipped before their
 board is read.
@@ -30,7 +31,7 @@ from app.services.discovery.career.ats import (
     fetch_details,
     probe,
 )
-from app.services.discovery.career.search import SearchError, web_query, web_search
+from app.services.discovery.career.search import SearchError, search_prompt, web_search
 from app.services.discovery.matching import title_similarity
 from app.services.discovery.parse import detect_work_mode, location_matches, norm_company
 from app.services.discovery.types import Board, Details, Found, SearchQuery, SourceError
@@ -128,23 +129,27 @@ class CareerSitesSource:
         excluded = [n for c in query.exclude_companies if (n := norm_company(c))]
         boards: dict[tuple[str, str], Board] = {}
         search_error = None
-        async with http_client() as client:
-            try:
-                hits = await web_search(
-                    client,
-                    web_query(query.keywords, query.location, remote_only=query.remote_only),
+        try:
+            hits = await web_search(
+                search_prompt(
+                    query.keywords,
+                    query.location,
                     max_age_hours=query.max_age_hours,
-                )
-            except SearchError as e:
-                hits, search_error = [], str(e)
-            for h in hits:
-                b = board_from_url(h.url)
-                if b and (b.ats, b.board) not in boards and len(boards) < MAX_SEARCH_BOARDS:
-                    boards[(b.ats, b.board)] = replace(b, company=b.company or company_from_title(h.title, b))
-            for b in query.boards:
-                boards.setdefault((b.ats, b.board), b)
-            todo = [b for b in boards.values() if not _excluded(display_name(b), excluded)]
+                    remote_only=query.remote_only,
+                ),
+                user_id=query.user_id,
+            )
+        except SearchError as e:
+            hits, search_error = [], str(e)
+        for h in hits:
+            b = board_from_url(h.url)
+            if b and (b.ats, b.board) not in boards and len(boards) < MAX_SEARCH_BOARDS:
+                boards[(b.ats, b.board)] = replace(b, company=b.company or company_from_title(h.title, b))
+        for b in query.boards:
+            boards.setdefault((b.ats, b.board), b)
+        todo = [b for b in boards.values() if not _excluded(display_name(b), excluded)]
 
+        async with http_client() as client:
             gate = asyncio.Semaphore(PARALLEL)
 
             async def read(b: Board) -> list[Posting] | BoardError:

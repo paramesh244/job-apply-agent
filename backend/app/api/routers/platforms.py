@@ -16,6 +16,7 @@ from sqlalchemy import select
 
 from app.config import get_settings
 from app.deps import CurrentUser, SessionDep
+from app.llm import web_search_provider
 from app.models import EngineSettings, PlatformSession, User
 from app.models.enums import Actor, Platform, SessionStatus
 from app.schemas.platforms import PlatformOut, PlatformsOut, PlatformUpdate, SessionFileIn
@@ -118,6 +119,7 @@ async def list_platforms(user: CurrentUser, session: SessionDep, browser: LoginB
     by_platform = {r.platform.value: r for r in rows}
     return PlatformsOut(
         login_window_available=get_settings().login_window_enabled,
+        career_web_search=web_search_provider() is not None,
         platforms=[
             _out(info, by_platform.get(pid), settings[pid], browser.is_open(user.id, pid))
             for pid, info in PLATFORMS.items()

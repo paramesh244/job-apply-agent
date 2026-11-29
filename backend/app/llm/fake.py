@@ -32,8 +32,10 @@ class FakeProvider:
                 raise KeyError(f"FakeProvider has no responder for purpose {req.purpose!r}") from e
         else:
             out = r(req) if callable(r) else r
-        data = out if isinstance(out, req.schema) else req.schema.model_validate(
-            out.model_dump() if isinstance(out, BaseModel) else out
+        data = (
+            out
+            if isinstance(out, req.schema)
+            else req.schema.model_validate(out.model_dump() if isinstance(out, BaseModel) else out)
         )
         return LLMResult(
             data=data,

@@ -28,6 +28,8 @@ class PlatformOut(BaseModel):
 
 class PlatformsOut(BaseModel):
     login_window_available: bool
+    # Career sites: whether an LLM web search is configured (OPENAI_API_KEY) to find job pages.
+    career_web_search: bool = False
     platforms: list[PlatformOut]
 
 

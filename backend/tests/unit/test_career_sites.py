@@ -9,9 +9,11 @@ from typing import Any
 import httpx
 import pytest
 
+from app.llm.web_search import WebHit, WebSearchResult, WebSearchUnavailable
 from app.models.enums import WorkMode
+from app.services.discovery.career import search
 from app.services.discovery.career.ats import board_from_url, company_from_title, fetch_board, fetch_details
-from app.services.discovery.career.search import parse_duckduckgo, web_query
+from app.services.discovery.career.search import ATS_DOMAINS, search_prompt
 from app.services.discovery.sources import career_sites
 from app.services.discovery.sources.career_sites import CareerSitesSource
 from app.services.discovery.types import Board, SearchQuery, SourceError
@@ -66,25 +68,13 @@ def test_company_from_search_titles() -> None:
     assert company_from_title("Backend Engineer", Board("workday", "x")) == ""
 
 
-def test_query_and_duckduckgo_results() -> None:
-    q = web_query("Backend Engineer", "Bengaluru")
-    assert q.startswith('"Backend Engineer" Bengaluru (site:boards.greenhouse.io OR ')
-    assert web_query("Backend Engineer", "Bengaluru", remote_only=True).startswith(
-        '"Backend Engineer" remote '
+def test_search_prompt() -> None:
+    assert search_prompt("Backend Engineer", "Bengaluru", max_age_hours=24) == (
+        "Backend Engineer jobs in Bengaluru, posted in the last day, on company career sites"
     )
-    page = """
-      <a class="result__a"
-         href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fjobs.lever.co%2Facme%2F1&amp;rut=z">Acme -
-         Backend</a>
-      <a class="result__a" href="https://boards.greenhouse.io/globex/jobs/2">
-         Job Application for X at Globex</a>
-      <a class="result__snippet" href="https://ignored.example">snippet</a>
-    """
-    hits = parse_duckduckgo(page)
-    assert [(h.url, h.title) for h in hits] == [
-        ("https://jobs.lever.co/acme/1", "Acme - Backend"),
-        ("https://boards.greenhouse.io/globex/jobs/2", "Job Application for X at Globex"),
-    ]
+    assert search_prompt("Backend Engineer", "Bengaluru", max_age_hours=72, remote_only=True) == (
+        "Backend Engineer jobs (remote), posted in the last week, on company career sites"
+    )
 
 
 # ---------- each hiring system ----------
@@ -202,14 +192,14 @@ async def test_workday_search_and_details() -> None:
 
 # ---------- the search ----------
 
-DDG_PAGE = """
-<a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fjob-boards.greenhouse.io%2Facme%2Fjobs%2F1">
-  Job Application for Senior Backend Engineer at Acme</a>
-<a class="result__a" href="https://jobs.lever.co/globex/abc">Globex - Backend Developer</a>
-<a class="result__a" href="https://boards.greenhouse.io/initech/jobs/9">
-  Job Application for Backend Engineer at Initech</a>
-<a class="result__a" href="https://example.com/careers">A blog post about careers</a>
-"""
+SEARCH_HITS = [
+    WebHit(
+        "https://job-boards.greenhouse.io/acme/jobs/1", "Job Application for Senior Backend Engineer at Acme"
+    ),
+    WebHit("https://jobs.lever.co/globex/abc", "Globex - Backend Developer"),
+    WebHit("https://boards.greenhouse.io/initech/jobs/9", "Job Application for Backend Engineer at Initech"),
+    WebHit("https://example.com/careers", "A blog post about careers"),
+]
 
 
 def acme_jobs() -> dict[str, Any]:
@@ -234,16 +224,24 @@ def globex_jobs() -> list[dict[str, Any]]:
 
 
 class Web:
-    """The internet, as far as these tests are concerned."""
+    """The internet, as far as these tests are concerned: job boards over HTTP, and an LLM web search
+    that finds SEARCH_HITS (`hits = None`: no web search provider configured)."""
 
-    def __init__(self, search: httpx.Response | None = None) -> None:
-        self.search = search or httpx.Response(200, text=DDG_PAGE)
+    def __init__(self) -> None:
+        self.hits: list[WebHit] | None = list(SEARCH_HITS)
         self.requests: list[str] = []
+        self.searches: list[tuple[str, list[str]]] = []
+
+    async def web_search(
+        self, prompt: str, *, user_id: object, allowed_domains: list[str], purpose: str = "web_search"
+    ) -> WebSearchResult:
+        self.searches.append((prompt, allowed_domains))
+        if self.hits is None:
+            raise WebSearchUnavailable("no web search provider is configured")
+        return WebSearchResult(hits=list(self.hits), model="fake", searches=1)
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         self.requests.append(f"{req.url.host}{req.url.path}")
-        if req.url.host == "html.duckduckgo.com":
-            return self.search
         if req.url.path == "/v1/boards/acme/jobs":
             return httpx.Response(200, json=acme_jobs())
         if req.url.path == "/v0/postings/globex":
@@ -255,6 +253,7 @@ class Web:
 def web(monkeypatch: pytest.MonkeyPatch) -> Web:
     w = Web()
     monkeypatch.setattr(career_sites, "http_client", lambda: client(w))
+    monkeypatch.setattr(search, "llm", lambda: w)
     return w
 
 
@@ -282,6 +281,10 @@ async def test_search_finds_fitting_jobs_and_skips_excluded_companies(web: Web) 
     assert found[0].work_mode == WorkMode.remote  # kept although not in Bengaluru
     # The never-apply company's board was never read.
     assert not any("initech" in r for r in web.requests)
+    # The LLM searched once, limited to the hiring systems' domains.
+    assert web.searches == [
+        ("Backend Engineer jobs in Bengaluru, posted in the last day, on company career sites", ATS_DOMAINS)
+    ]
 
 
 async def test_boards_are_read_once_per_run(web: Web) -> None:
@@ -292,8 +295,8 @@ async def test_boards_are_read_once_per_run(web: Web) -> None:
 
 
 async def test_limited_search_still_checks_remembered_boards(web: Web) -> None:
-    web.search = httpx.Response(202, text="anomaly detected")
-    with pytest.raises(SourceError, match="DuckDuckGo is limiting automated searches"):
+    web.hits = None
+    with pytest.raises(SourceError, match="web search is off: set OPENAI_API_KEY"):
         await CareerSitesSource().search(QUERY)
     found = await CareerSitesSource().search(
         SearchQuery(keywords="Backend Engineer", location="Bengaluru", max_age_hours=24,

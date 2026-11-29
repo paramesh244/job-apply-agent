@@ -11,6 +11,7 @@ from app.db import session_factory
 from app.models import Application, CareerBoard, CareerProbe, Job, JobPosting, Task
 from app.models.enums import ApplicationStatus, Platform
 from app.services.discovery import pipeline
+from app.services.discovery.career import search
 from app.services.discovery.parse import norm_company
 from app.services.discovery.sources import career_sites, use_sources
 from app.services.discovery.sources.career_sites import CareerSitesSource
@@ -39,6 +40,7 @@ def _fast(monkeypatch: pytest.MonkeyPatch) -> None:
 def web(monkeypatch: pytest.MonkeyPatch) -> Web:
     w = Web()
     monkeypatch.setattr(career_sites, "http_client", lambda: client(w))
+    monkeypatch.setattr(search, "llm", lambda: w)
     return w
 
 
@@ -104,8 +106,8 @@ async def test_agent_searches_career_sites(user_client: httpx.AsyncClient, web: 
         boards = (await s.execute(select(CareerBoard.ats, CareerBoard.board, CareerBoard.company))).all()
     assert sorted(boards) == [("greenhouse", "acme", "Acme"), ("lever", "globex", "Globex")]
 
-    # Next run the web search is limited, but the remembered boards are still checked.
-    web.search = httpx.Response(202, text="anomaly")
+    # Next run there's no web search, but the remembered boards are still checked.
+    web.hits = None
     with use_sources({"career_sites": CareerSitesSource()}):
         assert (await c.post("/api/agent/run-now")).status_code == 200
         await drain()
@@ -120,7 +122,7 @@ async def test_finds_boards_of_companies_seen_elsewhere(
     await setup(c)
     assert (await c.patch("/api/platforms/career_sites", json={"enabled": True})).status_code == 200
     monkeypatch.setattr(pipeline, "CAREER_PROBES_PER_RUN", 1)
-    web.search = httpx.Response(202, text="anomaly")  # no web search: only the lookup finds boards
+    web.hits = None  # no web search: only the lookup finds boards
     # A company the agent saw hiring on LinkedIn for this user.
     async with session_factory()() as s:
         name = "Globex Corporation"
